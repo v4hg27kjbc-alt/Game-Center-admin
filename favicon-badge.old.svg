@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b2340"/>
+      <stop offset="0.55" stop-color="#164a8a"/>
+      <stop offset="1" stop-color="#2f6fd0"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe6a8"/>
+      <stop offset="0.5" stop-color="#f0b429"/>
+      <stop offset="1" stop-color="#c98a1a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.28" r="0.75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 圆角方形底 -->
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#glow)"/>
+
+  <!-- 外圈金环 -->
+  <circle cx="256" cy="256" r="186" fill="none" stroke="url(#gold)" stroke-width="10" stroke-opacity="0.9"/>
+  <!-- 内圈虚线环（仪表盘质感） -->
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.34" stroke-dasharray="10 16" stroke-linecap="round"/>
+
+  <!-- 徽章机徽：俯视飞机 -->
+  <g transform="translate(256 250)">
+    <!-- 机身 -->
+    <path d="M0 -132 C14 -132 24 -110 24 -78 L24 34 C24 66 16 96 0 116 C-16 96 -24 66 -24 34 L-24 -78 C-24 -110 -14 -132 0 -132 Z"
+          fill="#ffffff" fill-opacity="0.96"/>
+    <!-- 主翼 -->
+    <path d="M-24 -26 L-146 44 C-156 49 -160 60 -152 70 L-140 74 L-24 30 Z" fill="url(#gold)"/>
+    <path d="M24 -26 L146 44 C156 49 160 60 152 70 L140 74 L24 30 Z" fill="url(#gold)"/>
+    <!-- 尾翼 -->
+    <path d="M-18 62 L-74 92 C-84 97 -86 108 -76 113 L-66 113 L-18 92 Z" fill="#ffffff" fill-opacity="0.82"/>
+    <path d="M18 62 L74 92 C84 97 86 108 76 113 L66 113 L18 92 Z" fill="#ffffff" fill-opacity="0.82"/>
+    <!-- 发动机 -->
+    <ellipse cx="-46" cy="-6" rx="13" ry="26" fill="#0b2340" fill-opacity="0.55" transform="rotate(-12 -46 -6)"/>
+    <ellipse cx="46" cy="-6" rx="13" ry="26" fill="#0b2340" fill-opacity="0.55" transform="rotate(12 46 -6)"/>
+  </g>
+
+  <!-- 底部铭牌点 -->
+  <g fill="url(#gold)">
+    <circle cx="212" cy="404" r="7"/>
+    <circle cx="242" cy="404" r="7"/>
+    <circle cx="272" cy="404" r="7"/>
+    <circle cx="302" cy="404" r="7"/>
+  </g>
+  <rect x="150" y="420" width="212" height="6" rx="3" fill="#ffffff" fill-opacity="0.28"/>
+</svg>

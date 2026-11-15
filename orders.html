@@ -32,6 +32,81 @@
   .bar{display:flex;gap:8px;margin-bottom:12px;align-items:center}
   .bar select{padding:7px 10px;border:1px solid #d7dfec;border-radius:8px;font-size:13px}
 </style>
+
+<style id="admLayoutV36">
+/* ===== v3.6 后台自适应布局 + 控件颜色统一 ===== */
+:root { --adm-side: 208px; --adm-pad: clamp(14px, 1.6vw, 24px); }
+
+/* 侧栏宽度随视口收缩 */
+.sidebar { width: var(--adm-side); flex: 0 0 var(--adm-side); transition: width .18s ease; }
+.sidebar .nav a, .sidebar .nav button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 主内容区自适应：不再写死宽度，比例实时适配 */
+.main-page { min-height: 100vh; }
+.content, .main-content, .page-wrap, main { min-width: 0; }
+.content { flex: 1 1 auto; padding: var(--adm-pad); max-width: 1440px; margin: 0 auto; }
+
+/* 卡片栅格统一按可用宽度自动排布 */
+.stat-cards { grid-template-columns: repeat(auto-fit, minmax(186px, 1fr)); }
+.live-grid { grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); }
+.dash-grid, .ops-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.token-stat-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* 表格容器自适应 + 横滑 */
+.table-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table { width: 100%; }
+
+/* 断点：1280 / 1100 / 960 逐级收窄，不改文字结构 */
+@media (max-width: 1280px) { :root { --adm-side: 190px; } }
+@media (max-width: 1100px) { :root { --adm-side: 176px; --adm-pad: 14px; } }
+@media (max-width: 960px)  {
+  :root { --adm-side: 168px; }
+  .stat-cards { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+}
+@media (min-width: 1560px) { .content { max-width: 1600px; } }
+
+/* 控件颜色统一：淡灰底，聚焦白底蓝光，告别刺眼纯白 */
+.content input:not([type="checkbox"]):not([type="radio"]),
+.content select,
+.content textarea,
+.modal input:not([type="checkbox"]):not([type="radio"]),
+.modal select,
+.modal textarea,
+.card input:not([type="checkbox"]):not([type="radio"]),
+.card select,
+.card textarea {
+  background: #f4f7fb;
+  border: 1px solid #e3e9f2;
+  border-radius: 9px;
+  color: #1f2937;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.content input:not([type="checkbox"]):not([type="radio"]):hover,
+.content select:hover { background: #eef3f9; }
+.content input:not([type="checkbox"]):not([type="radio"]):focus,
+.content select:focus,
+.content textarea:focus,
+.modal input:focus, .modal select:focus, .modal textarea:focus {
+  background: #ffffff;
+  border-color: #93b4ea;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, .18);
+  outline: none;
+}
+
+/* 按钮圆角与配色统一 */
+.content button, .content .btn, .modal button { border-radius: 9px; }
+
+/* 分区标题：让页面层级更清晰 */
+.adm-sec-title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 20px 0 10px; font-size: 14.5px; font-weight: 700; color: #1f2a44;
+}
+.adm-sec-title::before {
+  content: ""; width: 3px; height: 15px; border-radius: 2px;
+  background: linear-gradient(180deg, #667eea, #764ba2);
+}
+.adm-sec-title .adm-sec-sub { font-size: 12px; font-weight: 400; color: #7b8798; }
+</style>
 </head>
 <body>
 <h1>付费订单</h1>
@@ -42,15 +117,22 @@
   <div class="stat warn"><span>待确认</span><b id="sPending">-</b></div>
   <div class="stat"><span>已开通</span><b id="sConfirmed">-</b></div>
   <div class="stat"><span>已驳回</span><b id="sRejected">-</b></div>
+  <div class="stat"><span>已退款</span><b id="sRefunded">-</b></div>
+  <div class="stat"><span>已取消</span><b id="sCancelled">-</b></div>
   <div class="stat"><span>总订单</span><b id="sTotal">-</b></div>
 </div>
 
 <div class="bar">
+  <input id="q" placeholder="输入订单号 / 联系方式 / 爱发电单号 查询" style="flex:1;min-width:220px;max-width:420px;padding:8px 12px;border:1px solid #d8e2ef;border-radius:9px;font-size:13px" />
+  <button class="gray" id="qBtn">查询</button>
+  <button class="gray" id="qClear">清空</button>
   <select id="filter">
     <option value="pending">待确认</option>
     <option value="">全部</option>
     <option value="confirmed">已开通</option>
     <option value="rejected">已驳回</option>
+    <option value="refunded">已退款</option>
+    <option value="cancelled">已取消</option>
   </select>
   <button class="gray" id="reload">刷新</button>
   <span class="sub" style="margin:0" id="tip">每 30 秒自动刷新</span>
@@ -96,7 +178,9 @@ function couponCell(o){
 
 function load(){
   var st = $('filter').value;
-  fetch('/api/order?action=list&limit=200' + (st ? '&status=' + st : ''), { credentials: 'include', cache: 'no-store' })
+  var q = ($('q') && $('q').value || '').trim();
+  var url = '/api/order?action=list&limit=200' + (st ? '&status=' + encodeURIComponent(st) : '') + (q ? '&q=' + encodeURIComponent(q) : '');
+  fetch(url, { credentials: 'include', cache: 'no-store' })
     .then(function(r){ return r.json(); })
     .then(function(d){
       if(!d.ok){ $('rows').innerHTML = '<tr><td colspan="8" class="empty">' + esc(d.message || '加载失败（请确认已登录后台）') + '</td></tr>'; return; }
@@ -105,14 +189,26 @@ function load(){
       $('sConfirmed').textContent = s.confirmed || 0;
       $('sRejected').textContent = s.rejected || 0;
       $('sTotal').textContent = s.total || 0;
+      if($('sRefunded')) $('sRefunded').textContent = s.refunded || 0;
+      if($('sCancelled')) $('sCancelled').textContent = s.cancelled || 0;
       var list = d.orders || [];
-      if(!list.length){ $('rows').innerHTML = '<tr><td colspan="8" class="empty">暂无订单</td></tr>'; return; }
+      if(!list.length){ $('rows').innerHTML = '<tr><td colspan="8" class="empty">' + (q ? '未找到匹配「' + esc(q) + '」的订单' : '暂无订单') + '</td></tr>'; return; }
       $('rows').innerHTML = list.map(function(o){
-        var cls = o.status === 'confirmed' ? 'p-confirmed' : (o.status === 'rejected' ? 'p-rejected' : 'p-pending');
-        var label = o.status === 'confirmed' ? '已开通' : (o.status === 'rejected' ? '已驳回' : '待确认');
-        var ops = o.status === 'pending'
-          ? '<button data-id="'+esc(o.id)+'" data-act="confirm">确认开通</button> <button class="gray" data-id="'+esc(o.id)+'" data-act="reject">驳回</button>'
-          : (o.status === 'confirmed' ? '<button class="gray" data-id="'+esc(o.id)+'" data-act="confirm" disabled>已完成</button>' : '<button class="gray" data-id="'+esc(o.id)+'" data-act="confirm">重新开通</button>');
+        var stMap = { confirmed:['p-confirmed','已开通'], rejected:['p-rejected','已驳回'], refunded:['p-cancelled','已退款'], cancelled:['p-cancelled','已取消'] };
+        var m = stMap[o.status] || ['p-pending', (o.phase === 'history' ? '待完成（已超时核验）' : '待完成支付')];
+        var cls = m[0], label = m[1];
+        var ops = '';
+        if(o.status === 'pending'){
+          ops = '<button data-id="'+esc(o.id)+'" data-act="confirm">确认开通</button> '
+            + '<button data-id="'+esc(o.id)+'" data-act="force-confirm" style="background:#0f766e">强制完成支付</button> '
+            + '<button class="gray" data-id="'+esc(o.id)+'" data-act="reject">驳回</button>';
+        } else if(o.status === 'confirmed'){
+          ops = '<button class="gray" data-id="'+esc(o.id)+'" data-act="confirm" disabled>已完成</button> <button class="gray" data-id="'+esc(o.id)+'" data-act="refund">退款</button>';
+        } else if(o.status === 'refunded'){
+          ops = '<span class="sub" style="margin:0">已退款</span>';
+        } else {
+          ops = '<button class="gray" data-id="'+esc(o.id)+'" data-act="confirm">重新开通</button>';
+        }
         return '<tr><td class="mono">'+esc(o.id)+'</td><td>'+esc(o.contact)+'</td><td class="mono">'+esc(o.afdianOrder||'-')+'</td><td>¥'+esc(o.price)+'</td>'
           +'<td><span class="pill '+cls+'">'+label+'</span></td><td class="mono">'+fmt(o.createdAt)+'</td>'
           +'<td class="mono">'+couponCell(o)+'</td><td>'+ops+'</td></tr>';
@@ -126,6 +222,14 @@ $('rows').addEventListener('click', function(e){
   var id = b.getAttribute('data-id'), act = b.getAttribute('data-act');
   var reason = '';
   if(act === 'reject'){ reason = prompt('驳回原因（用户可见于订单备注）', '未查询到对应爱发电到账记录') || ''; if(reason === '') return; }
+  if(act === 'force-confirm'){
+    if(!confirm('确认为订单 ' + id + ' 强制完成支付？\n\n适用场景：用户已付款但系统未核验到账（爱发电延迟 / 用户漏填订单号）。\n执行后立即发放券码，并在前端「我的订单」与付款页向用户展示；\n该券码限用 2 次，用满 2 次自动过期。')) return;
+    reason = prompt('强制完成备注（仅内部记录）', '后台人工核实到账，强制完成') || '后台强制完成';
+  }
+  if(act === 'refund'){
+    if(!confirm('确认为订单 ' + id + ' 办理退款？\n退款后将作废该订单关联券码，并向用户推送「工作人员已为你安排退款，退款将在一个月内到账」。')) return;
+    reason = prompt('退款原因（仅内部记录）', '后台人工退款') || '后台人工退款';
+  }
   b.disabled = true; var old = b.textContent; b.textContent = '处理中…';
   fetch('/api/order', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ action: act, id: id, reason: reason }) })
@@ -133,8 +237,15 @@ $('rows').addEventListener('click', function(e){
     .then(function(d){
       b.disabled = false; b.textContent = old;
       if(!d.ok){ alert(d.message || '操作失败'); return; }
+      if(act === 'force-confirm' && d.couponCode){
+        alert('已强制完成支付\n订单：' + id + '\n券码：' + d.couponCode
+          + '\n可用 ' + (d.useLimit || 2) + ' 次，用满自动过期。\n前端已可见：用户可在「我的订单」或付款页核对，与爱发电配置码/私信码为同一串。');
+      }
       if(act === 'confirm' && d.couponCode){
         alert('已开通，券码：' + d.couponCode + '\n请发送给用户：' + d.couponCode);
+      }
+      if(act === 'refund'){
+        alert('已完成退款\n' + (d.couponRevoked ? '券码已作废：' + d.couponCode : '该订单无关联券码') + '\n已向用户推送退款提示。');
       }
       load();
     })
@@ -158,6 +269,20 @@ function loadFeedback(){
 
 $('reload').addEventListener('click', function(){ load(); loadFeedback(); });
 $('filter').addEventListener('change', load);
+if($('qBtn')) $('qBtn').addEventListener('click', load);
+if($('qClear')) $('qClear').addEventListener('click', function(){ $('q').value = ''; load(); });
+if($('q')) $('q').addEventListener('keydown', function(e){ if(e.key === 'Enter') load(); });
+/* 支持 /orders.html?q=订单号 直达查询（后台通知里点「打开该订单」用） */
+(function(){
+  try{
+    var qq = new URLSearchParams(location.search).get('q');
+    if(qq && $('q')){
+      $('q').value = qq;
+      $('filter').value = '';
+      $('tip').textContent = '正在查询：' + qq;
+    }
+  }catch(e){}
+})();
 load();
 loadFeedback();
 setInterval(function(){ load(); loadFeedback(); }, 30000);

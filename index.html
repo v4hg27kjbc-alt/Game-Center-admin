@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>民航收藏馆 · 后台管理</title>
+<link rel="icon" type="image/svg+xml" href="/favicon-badge.svg?v=34">
+<link rel="mask-icon" href="/favicon-badge.svg" color="#164a8a">
+<link rel="apple-touch-icon" href="/favicon-badge.svg">
 <style>
 /* aviation-admin 深色玻璃拟态 · 与民航收藏馆主网页视觉一致
    航空蓝深空背景 + 玻璃卡片 + 蓝紫渐变 AI 按钮 + 扫光光效 */
@@ -1312,6 +1315,88 @@ td.check-col { width: 34px; text-align: center; }
   .sidebar .nav::-webkit-scrollbar-thumb { background: rgba(120,140,180,.35); border-radius: 3px; }
   .sidebar-brand .brand-ver { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; letter-spacing: .3px; vertical-align: middle; color: #dbeafe; background: rgba(59,130,246,.28); border: 1px solid rgba(147,197,253,.45); }
   body.theme-light .sidebar-brand .brand-ver { color: #1d4ed8; background: #e0ecff; border-color: #bfdbfe; }
+  /* v3.5 品牌图标徽章（盾形机翼 + 金色航线，带渐变高光） */
+  .sidebar-brand .brand-badge { display: inline-flex; align-items: center; justify-content: center; position: relative; width: 27px; height: 27px; border-radius: 10px; margin-right: 8px; vertical-align: -7px; overflow: hidden;
+    background: linear-gradient(135deg, #0b2340 0%, #164a8a 55%, #2f6fd0 100%); box-shadow: 0 5px 14px rgba(22, 74, 138, .38), inset 0 0 0 1px rgba(255, 255, 255, .2); transition: transform .25s, box-shadow .25s; }
+  .sidebar-brand:hover .brand-badge { transform: translateY(-1px) rotate(-3deg); box-shadow: 0 7px 18px rgba(22, 74, 138, .5), inset 0 0 0 1px rgba(255, 255, 255, .28); }
+  .sidebar-brand .brand-badge::after { content: ""; position: absolute; inset: 0; background: radial-gradient(62% 62% at 30% 14%, rgba(255, 255, 255, .4), transparent 72%); pointer-events: none; }
+  .sidebar-brand .brand-badge svg { width: 17px; height: 17px; position: relative; z-index: 1; display: block; }
+  body.theme-light .sidebar-brand .brand-badge { box-shadow: 0 5px 14px rgba(22, 74, 138, .26), inset 0 0 0 1px rgba(255, 255, 255, .5); }
+</style>
+
+<style id="admLayoutV36">
+/* ===== v3.6 后台自适应布局 + 控件颜色统一 ===== */
+:root { --adm-side: 208px; --adm-pad: clamp(14px, 1.6vw, 24px); }
+
+/* 侧栏宽度随视口收缩 */
+.sidebar { width: var(--adm-side); flex: 0 0 var(--adm-side); transition: width .18s ease; }
+.sidebar .nav a, .sidebar .nav button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 主内容区自适应：不再写死宽度，比例实时适配 */
+.main-page { min-height: 100vh; }
+.content, .main-content, .page-wrap, main { min-width: 0; }
+.content { flex: 1 1 auto; padding: var(--adm-pad); max-width: 1440px; margin: 0 auto; }
+
+/* 卡片栅格统一按可用宽度自动排布 */
+.stat-cards { grid-template-columns: repeat(auto-fit, minmax(186px, 1fr)); }
+.live-grid { grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); }
+.dash-grid, .ops-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.token-stat-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* 表格容器自适应 + 横滑 */
+.table-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table { width: 100%; }
+
+/* 断点：1280 / 1100 / 960 逐级收窄，不改文字结构 */
+@media (max-width: 1280px) { :root { --adm-side: 190px; } }
+@media (max-width: 1100px) { :root { --adm-side: 176px; --adm-pad: 14px; } }
+@media (max-width: 960px)  {
+  :root { --adm-side: 168px; }
+  .stat-cards { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+}
+@media (min-width: 1560px) { .content { max-width: 1600px; } }
+
+/* 控件颜色统一：淡灰底，聚焦白底蓝光，告别刺眼纯白 */
+.content input:not([type="checkbox"]):not([type="radio"]),
+.content select,
+.content textarea,
+.modal input:not([type="checkbox"]):not([type="radio"]),
+.modal select,
+.modal textarea,
+.card input:not([type="checkbox"]):not([type="radio"]),
+.card select,
+.card textarea {
+  background: #f4f7fb;
+  border: 1px solid #e3e9f2;
+  border-radius: 9px;
+  color: #1f2937;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.content input:not([type="checkbox"]):not([type="radio"]):hover,
+.content select:hover { background: #eef3f9; }
+.content input:not([type="checkbox"]):not([type="radio"]):focus,
+.content select:focus,
+.content textarea:focus,
+.modal input:focus, .modal select:focus, .modal textarea:focus {
+  background: #ffffff;
+  border-color: #93b4ea;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, .18);
+  outline: none;
+}
+
+/* 按钮圆角与配色统一 */
+.content button, .content .btn, .modal button { border-radius: 9px; }
+
+/* 分区标题：让页面层级更清晰 */
+.adm-sec-title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 20px 0 10px; font-size: 14.5px; font-weight: 700; color: #1f2a44;
+}
+.adm-sec-title::before {
+  content: ""; width: 3px; height: 15px; border-radius: 2px;
+  background: linear-gradient(180deg, #667eea, #764ba2);
+}
+.adm-sec-title .adm-sec-sub { font-size: 12px; font-weight: 400; color: #7b8798; }
 </style>
 </head>
 <body>
@@ -1338,7 +1423,7 @@ td.check-col { width: 34px; text-align: center; }
 <!-- 主界面 -->
 <div id="mainPage" class="main-page hidden">
   <aside class="sidebar">
-    <div class="sidebar-brand">✈ 后台管理<span class="brand-ver" title="v3.3 收费管理 · 实时用户 · 退款 · Kimi 直连">v3.3</span></div>
+    <div class="sidebar-brand"><span class="brand-badge" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="bbWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="100%" stop-color="#dbeafe"/></linearGradient><linearGradient id="bbGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f5c96a"/><stop offset="100%" stop-color="#e0a53f"/></linearGradient></defs><path fill="url(#bbWing)" d="M32 13.5c1.5 0 2.4 1.3 2.4 3.3v9.9l13.2 7.6c.7.4 1 1 1 1.9v1.9l-14.2-4.1v10.6l4.6 3.5v2.3L32 48.5l-7 2.9v-2.3l4.6-3.5V35l-14.2 4.1v-1.9c0-.9.3-1.5 1-1.9l13.2-7.6v-9.9c0-2 .9-3.3 2.4-3.3z"/><path d="M11 47.5c7-7.5 16.5-10.8 21-10.8s14 3.3 21 10.8" fill="none" stroke="url(#bbGold)" stroke-width="2.6" stroke-linecap="round"/><circle cx="49.5" cy="17.5" r="2.1" fill="url(#bbGold)"/></svg></span>后台管理<span class="brand-ver" title="v3.5 图标徽章 · 订单单号查询 · 退款提示 · 通知">v3.5</span></div>
     <nav class="nav">
       <a href="#" class="nav-item active" data-page="dashboard">数据看板</a>
       <a href="#" class="nav-item nav-primary-item" data-page="sms" data-role="owner,admin">📨 收发</a>
@@ -1391,6 +1476,16 @@ td.check-col { width: 34px; text-align: center; }
     <main class="content">
       <!-- 数据看板 -->
       <section id="page-dashboard" class="page">
+        <!-- v3.6 AI 模型可用性：仅 Kimi K2.6 可用，其余不可用；记录每次用户访问 -->
+        <div class="adm-sec-title">AI 模型可用性<span class="adm-sec-sub">仅 Kimi K2.6 可用，其余模型自动标记不可用 · 用户每次访问都会记录</span></div>
+        <div id="admModelHealth" class="chart-card" style="padding:14px 16px;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span id="admMhBadge" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa">检测中…</span>
+            <span id="admMhLine" style="font-size:12.5px;color:#475569">正在读取模型记录…</span>
+            <button id="admMhRefresh" type="button" style="margin-left:auto;padding:6px 12px;border:1px solid #e2e8f0;background:#f4f7fb;color:#334155;font-size:12px;cursor:pointer">刷新</button>
+          </div>
+          <div id="admMhLogs" style="margin-top:10px;font-size:12px;color:#64748b;line-height:1.9"></div>
+        </div>
         <!-- 实时信息（中央主区置顶）：最新推荐 / 最新站内反馈 / 今日航空快讯（全部来自自有后台） -->
         <div class="live-grid">
           <div class="chart-card">
@@ -1944,31 +2039,26 @@ td.check-col { width: 34px; text-align: center; }
 
         <div class="table-card" style="margin-bottom:16px">
           <div class="toolbar-title" style="font-size:14px">生成券码</div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px">
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">前缀
-              <input id="cpPrefix" value="GC" maxlength="6" style="width:90px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px">
-            </label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">数量
-              <input id="cpCount" type="number" min="1" max="200" value="10" style="width:90px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px">
-            </label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">券类型
-              <input id="cpType" value="通用券" maxlength="20" style="width:130px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px">
-            </label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">面值/权益
-              <input id="cpValue" placeholder="如 50 元 / 1 次" maxlength="20" style="width:130px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px">
-            </label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">有效期（天，空=永久）
-              <input id="cpExpDays" type="number" min="0" max="3650" style="width:150px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px">
-            </label>
-            <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;flex:1 1 100%">
-              <span>关联项目（不勾选 = 通用券，可在任意项目兑换；勾选后仅限所选项目兑换）</span>
-              <div id="cpProjects" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
-                <span style="color:#94a3b8">正在加载项目清单…</span>
-              </div>
-            </div>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;flex:1 1 240px;min-width:200px">备注
-              <input id="cpNote" placeholder="如 国庆活动赠券" maxlength="60" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px">
-            </label>
+          <style id="cpFormStyle">
+            .cp-form{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:14px 0 8px;padding:14px 16px;background:#fbfcfe;border:1px solid #e8eef6;border-radius:12px}
+            .cp-field{display:flex;align-items:center;gap:8px;font-size:12px;color:#64748b;white-space:nowrap}
+            .cp-field input,.cp-field select{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:9px;padding:7px 10px;font-size:13px;color:#0f172a;outline:none;transition:background .15s,border-color .15s,box-shadow .15s}
+            .cp-field input:focus,.cp-field select:focus{background:#fff;border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+            .cp-field input::placeholder{color:#9aa7b8}
+            .cp-form .cp-projects{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1 1 100%;font-size:12px;color:#64748b}
+            .cp-form .cp-projects label{display:inline-flex;align-items:center;gap:5px;color:#475569;cursor:pointer;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:4px 9px}
+            .cp-soft{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:9px;padding:7px 10px;font-size:13px;color:#0f172a;outline:none;transition:background .15s,border-color .15s,box-shadow .15s}
+            .cp-soft:focus{background:#fff;border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+            .cp-soft::placeholder{color:#9aa7b8}
+          </style>
+          <div class="cp-form">
+            <label class="cp-field"><span>前缀</span><input id="cpPrefix" value="GC" maxlength="6" style="width:76px"></label>
+            <label class="cp-field"><span>数量</span><input id="cpCount" type="number" min="1" max="200" value="10" style="width:76px"></label>
+            <label class="cp-field"><span>券类型</span><input id="cpType" value="通用券" maxlength="20" style="width:110px"></label>
+            <label class="cp-field"><span>面值/权益</span><input id="cpValue" placeholder="如 50 元 / 1 次" maxlength="20" style="width:120px"></label>
+            <label class="cp-field"><span>有效期(天)</span><input id="cpExpDays" type="number" min="0" max="3650" placeholder="空=永久" style="width:100px"></label>
+            <label class="cp-field" style="flex:1 1 200px"><span>备注</span><input id="cpNote" placeholder="如 国庆活动赠券" maxlength="60" style="flex:1;min-width:120px"></label>
+            <div class="cp-projects"><span>关联项目（不勾选 = 通用券，可在任意项目兑换；勾选后仅限所选项目兑换）</span><div id="cpProjects" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="color:#94a3b8">正在加载项目清单…</span></div></div>
           </div>
           <div class="toolbar-actions" style="display:flex;gap:8px;margin-top:10px">
             <button class="btn btn-primary" id="cpGenBtn" type="button">生成券码</button>
@@ -1979,8 +2069,8 @@ td.check-col { width: 34px; text-align: center; }
 
         <div class="table-card">
           <div class="toolbar-actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-            <input id="cpQuery" placeholder="搜索券码" maxlength="40" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;width:180px">
-            <select id="cpStatusSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px">
+            <input id="cpQuery" class="cp-soft" placeholder="搜索券码" maxlength="40" style="width:180px">
+            <select id="cpStatusSel" class="cp-soft">
               <option value="all">全部状态</option>
               <option value="active">未使用</option>
               <option value="used">已使用</option>
@@ -7229,6 +7319,44 @@ td.check-col { width: 34px; text-align: center; }
   initAuth();
 })();
 
+</script>
+<!-- ===== 业务通知中心 v3.4 ===== -->
+
+<script id="admModelHealthScript">
+(function(){
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function render(){
+    var g=function(id){return document.getElementById(id)};
+    var badge=g('admMhBadge'), line=g('admMhLine'), logs=g('admMhLogs');
+    if(!badge||!line||!logs) return;
+    fetch('/api/model-health',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      if(!d||!d.ok){ badge.textContent='读取失败'; return; }
+      var last=d.last||{}, un=(last.unavailable&&last.unavailable.length)?last.unavailable:['kimi-k3','kimi-k3.1-pro'];
+      var av=(last.available&&last.available.length)?last.available:['kimi-k2.6'];
+      var unfinished=un.length>0;
+      badge.textContent = unfinished ? ('不可用 '+un.length+' 个') : '全部可用';
+      badge.style.background = unfinished ? '#fff7ed' : '#ecfdf5';
+      badge.style.color = unfinished ? '#9a3412' : '#047857';
+      badge.style.borderColor = unfinished ? '#fed7aa' : '#bbf7d0';
+      line.innerHTML = '可用：<b style="color:#0f766e">'+esc(av.join(' / '))+'</b>'
+        + (unfinished? '　不可用：<b style="color:#b91c1c">'+esc(un.join(' / '))+'</b>' : '')
+        + '　最近一次访问：' + esc(d.atText||'—')
+        + '　累计访问记录：' + (last.visits||0) + ' 次';
+      var list=(d.logs||[]).slice(0,8);
+      logs.innerHTML = list.length
+        ? '最近记录：<br>' + list.map(function(x){
+            return '· ' + esc(x.day||'') + '　首次 ' + esc(x.firstAtText||'') + '　最近 ' + esc(x.lastAtText||'')
+              + '　' + (x.count||1) + ' 次　不可用：' + esc((x.unavailable||[]).join('/'));
+          }).join('<br>')
+        : '暂无记录（用户首次访问后自动生成）';
+    }).catch(function(){ badge.textContent='读取失败'; line.textContent='网络异常'; });
+  }
+  if(window.addEventListener) window.addEventListener('load', function(){ render(); setTimeout(render,1500); });
+  document.addEventListener('click', function(e){
+    if(e.target && e.target.id==='admMhRefresh') render();
+  });
+  setTimeout(render, 800);
+})();
 </script>
 </body>
 </html>

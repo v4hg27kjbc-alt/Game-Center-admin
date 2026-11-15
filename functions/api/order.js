@@ -86,7 +86,7 @@ function brief(o) {
 }
 
 // 联系方式归一化：去空格/横线，手机号或邮箱
-function contactKey(v) {
+export function contactKey(v) {
   return String(v || '').toLowerCase().replace(/[\s\-()]/g, '');
 }
 
@@ -152,7 +152,9 @@ async function issueCoupon(kv, project, orderIdv, contact) {
       note: '爱发电订单 ' + orderIdv + (contact ? ' · ' + contact : ''),
       batch: 'AFD-' + orderIdv.slice(-6), prefix: prefix,
       createdAt: new Date().toISOString(), createdBy: 'afdian-order',
-      exp: '', usedBy: '', usedByName: '', usedAt: ''
+      exp: '', usedBy: '', usedByName: '', usedAt: '',
+      /* v3.6：券码限用 2 次，用满自动过期；usedLog 记录每次核销 */
+      useLimit: 2, usedCount: 0, usedLog: []
     };
     await kv.put('coupon:code:' + norm, JSON.stringify(rec));
     const idx = await readJson(kv, 'coupon:index:v1', []);
@@ -223,9 +225,18 @@ export async function onRequestGet({ request, env }) {
     const idx = await readJson(kv, INDEX_KEY, []);
     const list = Array.isArray(idx) ? idx : [];
     const st = String(url.searchParams.get('status') || '').trim();
+    const q = String(url.searchParams.get('q') || '').trim().toUpperCase();
     const limit = Math.min(Number(url.searchParams.get('limit') || 100), 500);
-    const filtered = st ? list.filter((o) => String(o.status || '') === st) : list;
-    const stats = { total: list.length, pending: 0, confirmed: 0, rejected: 0 };
+    let filtered = st ? list.filter((o) => String(o.status || '') === st) : list;
+    /* 按订单号 / 联系方式 / 爱发电单号 / 项目 / 产品 模糊查询 */
+    if (q) {
+      filtered = filtered.filter((o) => {
+        const hay = [o.id, o.contact, o.afdianOrder, o.project, o.product, o.couponCode]
+          .filter(Boolean).join(' ').toUpperCase();
+        return hay.indexOf(q) >= 0;
+      });
+    }
+    const stats = { total: list.length, pending: 0, confirmed: 0, rejected: 0, cancelled: 0, refunded: 0 };
     list.forEach((o) => { if (stats[o.status] !== undefined) stats[o.status]++; });
     return ok({ stats, total: filtered.length, orders: filtered.slice(0, limit).map(brief) });
   }
@@ -353,7 +364,46 @@ export async function onRequestPost({ request, env }) {
     const list = Array.isArray(idx) ? idx : [];
     for (let i = 0; i < list.length; i++) if (list[i].id === id) list[i] = brief(o);
     await kv.put(INDEX_KEY, JSON.stringify(list.slice(0, MAX_INDEX)));
-    return ok({ id: id, status: 'confirmed', couponCode: display });
+    return ok({ id: id, status: 'confirmed', couponCode: display, useLimit: 2 });
+  }
+
+  /* v3.6 强制完成支付：订单状态为「待完成」且人工核实到账后，后台一键完成并发码 */
+  if (action === 'force-confirm') {
+    if (!isAdmin(request, env)) return bad('unauthorized', '需要管理员令牌', null, 401);
+    const id = String(body.id || '').trim();
+    if (!id) return bad('bad_id', '缺少订单号');
+    const o = await readJson(kv, 'order:item:' + id, null);
+    if (!o) return bad('not_found', '订单不存在');
+    const prevStatus = o.status || 'pending';
+    let display = o.couponCode || '';
+    let reused = false;
+    if (display) {
+      reused = true;
+      const norm = normCode(display);
+      const rec = await readJson(kv, 'coupon:code:' + norm, null);
+      if (rec && !rec.useLimit) {
+        rec.useLimit = 2; rec.usedCount = Number(rec.usedCount || 0); rec.usedLog = rec.usedLog || [];
+        await kv.put('coupon:code:' + norm, JSON.stringify(rec));
+      }
+    } else {
+      display = await issueCoupon(kv, o.project, id, o.contact);
+      if (!display) return bad('issue_failed', '券码生成失败，请稍后重试');
+    }
+    o.status = 'confirmed';
+    o.statusAt = new Date().toISOString();
+    o.couponCode = display;
+    o.forcedAt = o.forcedAt || new Date().toISOString();
+    o.forcedBy = String(body.by || 'admin');
+    o.forceNote = String(body.reason || '后台强制完成支付').slice(0, 200);
+    await kv.put('order:item:' + id, JSON.stringify(o));
+    const idx = await readJson(kv, INDEX_KEY, []);
+    const list = Array.isArray(idx) ? idx : [];
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) list[i] = brief(o);
+    await kv.put(INDEX_KEY, JSON.stringify(list.slice(0, MAX_INDEX)));
+    return ok({
+      id: id, status: 'confirmed', previousStatus: prevStatus, couponCode: display,
+      useLimit: 2, reused: reused, forcedAt: o.forcedAt
+    });
   }
 
   // ── 单订单退款（后台收费管理）：作废关联券码 + 标记订单已退款 ──
@@ -394,12 +444,38 @@ export async function onRequestPost({ request, env }) {
     o.refundedAt = at;
     o.refundReason = reason;
     o.refundTo = String(body.to || '原路退回').slice(0, 60);
+    o.refundNotice = '工作人员已为你安排退款，退款将在一个月内到账。';
     await kv.put('order:item:' + id, JSON.stringify(o));
     const idx = await readJson(kv, INDEX_KEY, []);
     const il = Array.isArray(idx) ? idx : [];
     for (let i = 0; i < il.length; i++) if (il[i].id === id) il[i] = brief(o);
     await kv.put(INDEX_KEY, JSON.stringify(il.slice(0, MAX_INDEX)));
-    return ok({ id: id, status: 'refunded', couponCode: o.couponCode || '', couponRevoked: !!revoked, refundedAt: at });
+
+    /* 退款通知：写入站内通知（后台 + 用户侧），并按需推送微信 */
+    try {
+      const item = {
+        id: 'rf_' + id,
+        type: 'refund',
+        title: '订单已退款 · ' + id,
+        text: '工作人员已为你安排退款，退款将在一个月内到账。' + (o.contact ? '（' + o.contact + '）' : ''),
+        at,
+        read: false,
+        orderId: id
+      };
+      const adm = await readJson(kv, 'notify:admin:v1', []);
+      const aList = Array.isArray(adm) ? adm : [];
+      aList.unshift(item);
+      await kv.put('notify:admin:v1', JSON.stringify(aList.slice(0, 300)));
+      const ck = contactKey(o.contact || '');
+      if (ck) {
+        const uk = 'notify:user:' + ck;
+        const u = await readJson(kv, uk, []);
+        const uList = Array.isArray(u) ? u : [];
+        uList.unshift(Object.assign({}, item, { message: item.text }));
+        await kv.put(uk, JSON.stringify(uList.slice(0, 200)));
+      }
+    } catch (e) { }
+    return ok({ id: id, status: 'refunded', couponCode: o.couponCode || '', couponRevoked: !!revoked, refundedAt: at, refundNotice: o.refundNotice });
   }
 
   if (action === 'reject') {

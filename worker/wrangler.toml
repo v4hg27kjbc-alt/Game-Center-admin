@@ -1,0 +1,16 @@
+name = "aviation-news-cron"
+main = "news-cron.js"
+compatibility_date = "2024-11-01"
+account_id = "e5fb2ca0d1c4f73b1347937c87854fb5"
+
+# 每日 UTC 22:00 = 北京时间 06:00 自动抓取航空快讯并写入 NEWS_KV
+[triggers]
+crons = ["0 22 * * *"]
+
+# 与 Pages（主站 / 后台）共用同一 KV 命名空间，数据互通
+[[kv_namespaces]]
+binding = "NEWS_KV"
+id = "c41cd30ea32149ae8036ea7ba80b8e4a"
+
+[observability]
+enabled = true

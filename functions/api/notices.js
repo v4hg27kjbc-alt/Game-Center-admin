@@ -149,23 +149,46 @@ function builtinList() {
   return normalizeList(BUILTIN_NOTICES.map(function (b, i) { return normalize(b, i); }));
 }
 
+const BUILTIN_ID_SET = (function () {
+  const m = {};
+  BUILTIN_NOTICES.forEach(function (b) { if (b && b.id) m[b.id] = true; });
+  return m;
+})();
+
+// 把内置登记清单并入 KV 条目：既不在 KV 也不在墓碑列表中的内置项自动补齐
+function mergeBuiltin(items, deleted) {
+  const list = Array.isArray(items) ? items.slice() : [];
+  const seen = {};
+  list.forEach(function (it) { if (it && it.id) seen[it.id] = true; });
+  (Array.isArray(deleted) ? deleted : []).forEach(function (id) { seen[String(id)] = true; });
+  builtinList().forEach(function (b) { if (!seen[b.id]) list.push(b); });
+  return normalizeList(list);
+}
+
 async function kvGet(env) {
-  if (!env || !env.NEWS_KV) return { available: false, items: null };
+  if (!env || !env.NEWS_KV) return { available: false, items: null, deleted: [] };
   try {
     const raw = await env.NEWS_KV.get(KV_KEY);
-    if (!raw) return { available: true, items: null };
+    if (!raw) return { available: true, items: null, deleted: [] };
     const parsed = JSON.parse(raw);
-    const items = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
-    return { available: true, items: items ? normalizeList(items) : null };
+    const version = (parsed && !Array.isArray(parsed) && Number(parsed.v)) || 1;
+    let items = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
+    // v1 旧数据条目与当前内置登记清单不是同一套 id：丢弃后交由 mergeBuiltin 以新清单补齐
+    if (version < 2 && items) {
+      items = items.filter(function (it) { return !!it && !!BUILTIN_ID_SET[String(it.id)]; });
+    }
+    const deleted = (parsed && !Array.isArray(parsed) && Array.isArray(parsed.deleted) ? parsed.deleted : [])
+      .map(function (x) { return String(x); });
+    return { available: true, items: items && items.length ? normalizeList(items) : null, deleted: deleted };
   } catch (e) {
-    return { available: true, items: null, error: String((e && e.message) || e) };
+    return { available: true, items: null, deleted: [], error: String((e && e.message) || e) };
   }
 }
 
-async function kvPut(env, items) {
+async function kvPut(env, items, deleted) {
   await env.NEWS_KV.put(
     KV_KEY,
-    JSON.stringify({ v: 1, updatedAt: Date.now(), items: items }),
+    JSON.stringify({ v: 2, updatedAt: Date.now(), items: items, deleted: Array.isArray(deleted) ? deleted : [] }),
     { expirationTtl: 60 * 60 * 24 * 365 * 3 }
   );
 }
@@ -192,7 +215,7 @@ export async function onRequestGet(context) {
   const posFilter = str(url.searchParams.get('position'), 16);
   const store = await kvGet(env);
   const hasKv = !!(store.items && store.items.length);
-  const base = hasKv ? store.items : builtinList();
+  const base = mergeBuiltin(store.items || [], store.deleted);
 
   if (wantAll) {
     if (!(await isAdmin(request, env))) return fail('未授权：请先登录后台', 401, request);
@@ -229,7 +252,8 @@ export async function onRequestPost(context) {
 
   const body = await readBody(request);
   const store = await kvGet(env);
-  let items = store.items && store.items.length ? store.items.slice() : builtinList();
+  let items = mergeBuiltin(store.items || [], store.deleted);
+  let deleted = (store.deleted || []).slice();
   const action = str(body.action, 16);
 
   if (action === 'reset') {
@@ -244,12 +268,16 @@ export async function onRequestPost(context) {
     n.updatedAt = Date.now();
     if (!str(src.id, 64)) n.id = genId('notice');
     n.source = str(src.source, 16) || 'admin';
+    deleted = deleted.filter(function (x) { return x !== n.id; });
     let hit = -1;
     for (let i = 0; i < items.length; i++) { if (items[i].id === n.id) { hit = i; break; } }
     if (hit >= 0) items[hit] = n; else items.push(n);
   } else if (action === 'delete') {
     const id = str(body.id, 64);
     if (!id) return fail('缺少 id', 400, request);
+    const hitList = items.filter(function (x) { return x.id === id || x.key === id; });
+    if (!hitList.length && !BUILTIN_ID_SET[id]) return fail('通知不存在', 404, request);
+    hitList.forEach(function (x) { if (BUILTIN_ID_SET[x.id] && deleted.indexOf(x.id) < 0) deleted.push(x.id); });
     items = items.filter(function (x) { return x.id !== id && x.key !== id; });
   } else if (action === 'toggle') {
     const id = str(body.id, 64);
@@ -300,6 +328,6 @@ export async function onRequestPost(context) {
   }
 
   items = normalizeList(items);
-  await kvPut(env, items);
+  await kvPut(env, items, deleted);
   return out({ ok: true, kind: 'notice', items: items, count: items.length, source: 'kv' }, 200, request);
 }

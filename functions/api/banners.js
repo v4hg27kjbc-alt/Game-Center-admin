@@ -1,24 +1,28 @@
 /**
- * /api/banners —— 后台「横幅管理」接口
+ * /api/banners —— 后台「横幅管理」接口（横幅分类，共 4 项内置登记）
  *
- * 与主站 /api/banners 共用同一份数据：KV 绑定 NEWS_KV，键 site:banners:v1。
- * 后台写入后，主站刷新即读到最新配置（主站 KV 为空时回退其内置兜底横幅）。
- * 字段规范化规则与主站保持一致，保证后台写入的条目主站能正常渲染。
+ * 数据：KV 绑定 NEWS_KV，键 site:banners:v1；主站 /api/banners 读同一份数据。
+ * 内置登记依据主站首开实测（2026-11-27 三次清空站点数据首访取证）：
+ *   1 #gcMhBar       AI 模型提示条        页面最顶端横贯全宽
+ *   2 #gcLaunchBanner 新上架 A320 推广条   顶部第 2 行
+ *   3 #updateBanner  一封信更新条          主视觉下方
+ *   4 #heroBanner    首屏主视觉轮播        首屏正中
  *
- * GET  /api/banners            → 公开只读：仅返回 enabled 条目
- * GET  /api/banners?all=1      → 需管理员：返回全部条目（KV 为空时回退内置清单，供后台接管编辑）
+ * GET  /api/banners        公开只读：仅 enabled 条目（主站渲染用）
+ * GET  /api/banners?all=1  需管理员：全部条目（KV 为空时回退内置登记清单）
+ * POST /api/banners        需管理员：
+ *   { action:'upsert', item:{...} }              新增 / 按 id 更新
+ *   { action:'delete', id }                      删除（删除后主站立即不展示）
+ *   { action:'toggle', id, enabled }             启用 / 停用
+ *   { action:'order',  id, order }               仅改优先级序号
+ *   { action:'reorder', ids:[...] }              按给定顺序整体重排
+ *   { items:[...] }                              整表覆盖
  *
- * POST /api/banners            → 需管理员
- *   { action:'upsert', item:{...} }                 新增 / 按 id 更新
- *   { action:'delete', id:'xxx' }                   删除
- *   { action:'toggle', id:'xxx', enabled:false }    启用 / 停用
- *   { action:'reorder', ids:['a','b','c'] }         按给定顺序重排 order
- *   { action:'seed' }                               把内置横幅导入为可管理条目
- *   { action:'reset' }                              清空 KV（回退主站内置兜底）
- *   { items:[...] }                                 整表覆盖
+ * 字段：id / key(前端元素标记) / name(管理名) / title / sub / href / image / defaultImage /
+ *       useDefaultImage / position(hero|top|launch|bottom，主站兼容) / form(strip|card|chip，主站兼容) /
+ *       slot(投放位置) / freq(显示次数) / enabled / order(优先级) / closable / source / note / updatedAt
  *
- * 字段：id / title / sub / href / position(hero|top|launch|bottom) / form(strip|card|chip)
- *       enabled / order / closable / source(builtin|admin) / updatedAt
+ * 响应统一 Cache-Control: no-store（含 CDN-Cache-Control / Pragma），保证后台改动后主站拉取到最新状态。
  */
 
 import { isAdmin, json, fail, preflight, readBody, str, genId } from './_utils.js';
@@ -27,43 +31,87 @@ const KV_KEY = 'site:banners:v1';
 const MAX_ITEMS = 60;
 const POSITIONS = ['hero', 'top', 'launch', 'bottom'];
 const FORMS = ['strip', 'card', 'chip'];
+const SLOTS = ['page-top', 'top-second-row', 'below-hero', 'hero-center', 'top-bar', 'side-bar', 'footer-top', 'custom'];
+const FREQS = ['once-open', 'once-session', 'once-day', 'always'];
 
-/** 内置兜底横幅（与主站内置清单保持一致，便于后台首次接管时可见可改） */
+export const DEFAULT_IMAGE = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%230ea5e9'/%3E%3Cstop offset='1' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='640' height='200' fill='url(%23g)'/%3E%3Ctext x='320' y='112' font-size='28' fill='%23ffffff' font-family='sans-serif' text-anchor='middle'%3E%E6%B0%91%E8%88%AA%E5%AE%A2%E6%9C%BA%E6%94%B6%E8%97%8F%E9%A6%86%3C/text%3E%3C/svg%3E";
+
+/** 内置登记：主站首开实测的全部 4 项横幅 */
 export const BUILTIN_BANNERS = [
   {
-    id: 'builtin-launch-a320',
-    title: '新上架 · 空客 A320 系列综合研究报告',
-    sub: '约 3.5 万字，¥5 一次购买长期可读，含唯一追踪码',
-    href: '/pay/a320.html',
-    position: 'launch',
-    form: 'strip',
-    enabled: true,
-    order: 10,
-    closable: true,
-    source: 'builtin'
-  },
-  {
-    id: 'builtin-update-20260827',
-    title: '一封信 & AI 机型故事上线',
-    sub: '点顶栏信封读作者告别信，详情页可听 AI 拟人故事；作者最后一次更新，我们寒假再见（2026.8.27）',
+    id: 'builtin-gcmhbar',
+    key: 'gcMhBar',
+    name: 'AI 模型提示条',
+    title: 'AI 模型提示 · 当前仅 kimi-k2.6 可用',
+    sub: 'kimi-k3 / kimi-k3.1-pro 暂不可用，含时间戳与「收起提示」',
     href: '',
     position: 'top',
     form: 'strip',
+    slot: 'page-top',
+    freq: 'once-open',
     enabled: true,
-    order: 20,
+    order: 10,
     closable: true,
+    image: '',
+    useDefaultImage: true,
+    note: '系统注入条，每次首开由脚本生成，关闭仅本会话生效',
     source: 'builtin'
   },
   {
-    id: 'builtin-activity-737',
-    title: '限时 ¥5 · 深度研读解锁',
-    sub: '737 / A320 研读报告同价 ¥5，爱发电支付后券码长期可读',
-    href: '/activity.html',
-    position: 'bottom',
-    form: 'chip',
+    id: 'builtin-gclaunchbanner',
+    key: 'gcLaunchBanner',
+    name: '新上架 A320 推广条',
+    title: 'NEW 新上架 · 空客 A320 系列综合研究报告',
+    sub: '约 3.5 万字，¥5 一次购买长期可读',
+    href: '/pay/a320.html',
+    position: 'launch',
+    form: 'strip',
+    slot: 'top-second-row',
+    freq: 'once-open',
+    enabled: true,
+    order: 20,
+    closable: true,
+    image: '',
+    useDefaultImage: true,
+    note: '关闭后写 localStorage，清理站点数据后复现',
+    source: 'builtin'
+  },
+  {
+    id: 'builtin-updatebanner',
+    key: 'updateBanner',
+    name: '一封信更新条',
+    title: '一封信 & AI 机型故事上线',
+    sub: '点顶栏信封读作者告别信（2026.8.27）',
+    href: '',
+    position: 'top',
+    form: 'strip',
+    slot: 'below-hero',
+    freq: 'once-open',
     enabled: true,
     order: 30,
     closable: true,
+    image: '',
+    useDefaultImage: true,
+    note: '关闭后写 localStorage，清理站点数据后复现',
+    source: 'builtin'
+  },
+  {
+    id: 'builtin-herobanner',
+    key: 'heroBanner',
+    name: '首屏主视觉轮播',
+    title: '主视觉轮播横幅',
+    sub: '波音 747-8 / 空客 A330-300 等 4 帧，1240×400',
+    href: '',
+    position: 'hero',
+    form: 'card',
+    slot: 'hero-center',
+    freq: 'always',
+    enabled: true,
+    order: 40,
+    closable: false,
+    image: '',
+    useDefaultImage: true,
+    note: '首屏主视觉，不可关闭，含 4 帧轮播图',
     source: 'builtin'
   }
 ];
@@ -82,6 +130,20 @@ function safeHref(v) {
   return '';
 }
 
+function safeImage(v) {
+  const s = str(v, 2000);
+  if (!s) return '';
+  if (/^\//.test(s)) return s;
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^data:image\//i.test(s)) return s;
+  return '';
+}
+
+function pick(v, allowed, dflt) {
+  const s = str(v, 32);
+  return allowed.indexOf(s) >= 0 ? s : dflt;
+}
+
 function normId(v, idx) {
   const s = str(v, 64).replace(/[^a-zA-Z0-9_\-:.]/g, '');
   return s || ('b' + Date.now().toString(36) + '-' + idx);
@@ -89,19 +151,27 @@ function normId(v, idx) {
 
 function normalize(raw, idx) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const posRaw = str(r.position, 16);
-  const formRaw = str(r.form, 16);
   const orderNum = Number(r.order);
+  const image = safeImage(r.image);
+  const useDefault = bool(r.useDefaultImage, true);
   return {
     id: normId(r.id, idx),
+    key: str(r.key, 64),
+    name: str(r.name, 60),
     title: str(r.title, 120),
     sub: str(r.sub, 300),
     href: safeHref(r.href),
-    position: POSITIONS.indexOf(posRaw) >= 0 ? posRaw : 'top',
-    form: FORMS.indexOf(formRaw) >= 0 ? formRaw : 'strip',
+    image: image,
+    defaultImage: safeImage(r.defaultImage) || DEFAULT_IMAGE,
+    useDefaultImage: useDefault,
+    position: pick(r.position, POSITIONS, 'top'),
+    form: pick(r.form, FORMS, 'strip'),
+    slot: pick(r.slot, SLOTS, 'page-top'),
+    freq: pick(r.freq, FREQS, 'once-open'),
     enabled: bool(r.enabled, true),
     order: Number.isFinite(orderNum) ? Math.round(orderNum) : 100,
     closable: bool(r.closable, true),
+    note: str(r.note, 300),
     source: str(r.source, 16) || 'admin',
     updatedAt: Number(r.updatedAt) || 0
   };
@@ -120,6 +190,10 @@ function normalizeList(list) {
   return out.sort(function (a, b) {
     return (a.order - b.order) || String(a.id).localeCompare(String(b.id));
   });
+}
+
+function builtinList() {
+  return normalizeList(BUILTIN_BANNERS.map(function (b, i) { return normalize(b, i); }));
 }
 
 async function kvGet(env) {
@@ -143,6 +217,16 @@ async function kvPut(env, items) {
   );
 }
 
+/** 统一出口：强制无缓存，保证启停/删除后主站立即拿到最新状态 */
+function out(data, status, request) {
+  return json(data, status, request, {
+    'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+    'CDN-Cache-Control': 'no-store',
+    'Pragma': 'no-cache',
+    'Expires': '0'
+  });
+}
+
 export async function onRequestOptions(context) {
   return preflight(context.request) || new Response(null, { status: 204 });
 }
@@ -155,12 +239,13 @@ export async function onRequestGet(context) {
   const wantAll = url.searchParams.get('all') === '1';
   const store = await kvGet(env);
   const hasKv = !!(store.items && store.items.length);
-  const base = hasKv ? store.items : BUILTIN_BANNERS.map(function (b, i) { return normalize(b, i); });
+  const base = hasKv ? store.items : builtinList();
 
   if (wantAll) {
     if (!(await isAdmin(request, env))) return fail('未授权：请先登录后台', 401, request);
-    return json({
+    return out({
       ok: true,
+      kind: 'banner',
       items: base,
       count: base.length,
       source: hasKv ? 'kv' : 'builtin',
@@ -169,8 +254,9 @@ export async function onRequestGet(context) {
   }
 
   const items = base.filter(function (b) { return b.enabled; });
-  return json({
+  return out({
     ok: true,
+    kind: 'banner',
     items: items,
     count: items.length,
     source: hasKv ? 'kv' : 'builtin',
@@ -187,40 +273,50 @@ export async function onRequestPost(context) {
 
   const body = await readBody(request);
   const store = await kvGet(env);
-  let items = store.items && store.items.length ? store.items.slice() : [];
+  // KV 为空时以内置登记清单为基线：管理员可直接启停/删除内置条目，无需先「导入」
+  let items = store.items && store.items.length ? store.items.slice() : builtinList();
   const action = str(body.action, 16);
 
-  if (action === 'seed') {
-    // 把内置清单导入为可管理条目（已有条目按 id 去重保留）
-    const existing = {};
-    items.forEach(function (it) { existing[it.id] = true; });
-    BUILTIN_BANNERS.forEach(function (b, i) {
-      if (existing[b.id]) return;
-      const n = normalize(b, i);
-      n.source = 'builtin';
-      items.push(n);
-    });
-  } else if (action === 'reset') {
-    items = [];
-  } else if (action === 'upsert') {
-    const n = normalize(body.item, items.length);
+  if (action === 'reset') {
+    await env.NEWS_KV.delete(KV_KEY);
+    const base = builtinList();
+    return out({ ok: true, kind: 'banner', items: base, count: base.length, source: 'builtin' }, 200, request);
+  }
+
+  if (action === 'upsert') {
+    const src = body.item && typeof body.item === 'object' ? body.item : {};
+    const n = normalize(src, items.length);
     n.updatedAt = Date.now();
-    if (!n.id || !body.item || !str(body.item.id, 64)) n.id = genId('banner');
-    n.source = str((body.item || {}).source, 16) || 'admin';
+    if (!str(src.id, 64)) n.id = genId('banner');
+    n.source = str(src.source, 16) || 'admin';
     let hit = -1;
     for (let i = 0; i < items.length; i++) { if (items[i].id === n.id) { hit = i; break; } }
     if (hit >= 0) items[hit] = n; else items.push(n);
   } else if (action === 'delete') {
     const id = str(body.id, 64);
     if (!id) return fail('缺少 id', 400, request);
-    items = items.filter(function (x) { return x.id !== id; });
+    items = items.filter(function (x) { return x.id !== id && x.key !== id; });
   } else if (action === 'toggle') {
     const id = str(body.id, 64);
     if (!id) return fail('缺少 id', 400, request);
     let hit = -1;
-    for (let i = 0; i < items.length; i++) { if (items[i].id === id) { hit = i; break; } }
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].id === id || items[i].key === id) { hit = i; break; }
+    }
     if (hit < 0) return fail('横幅不存在', 404, request);
     items[hit].enabled = bool(body.enabled, !items[hit].enabled);
+    items[hit].updatedAt = Date.now();
+  } else if (action === 'order') {
+    const id = str(body.id, 64);
+    const orderNum = Number(body.order);
+    if (!id) return fail('缺少 id', 400, request);
+    if (!Number.isFinite(orderNum)) return fail('order 必须为数字', 400, request);
+    let hit = -1;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].id === id || items[i].key === id) { hit = i; break; }
+    }
+    if (hit < 0) return fail('横幅不存在', 404, request);
+    items[hit].order = Math.round(orderNum);
     items[hit].updatedAt = Date.now();
   } else if (action === 'reorder') {
     const ids = Array.isArray(body.ids) ? body.ids.map(function (v) { return str(v, 64); }) : [];
@@ -249,10 +345,6 @@ export async function onRequestPost(context) {
   }
 
   items = normalizeList(items);
-  if (action === 'reset') {
-    await env.NEWS_KV.delete(KV_KEY);
-    return json({ ok: true, items: BUILTIN_BANNERS.map(function (b, i) { return normalize(b, i); }), count: BUILTIN_BANNERS.length, source: 'builtin' }, 200, request);
-  }
   await kvPut(env, items);
-  return json({ ok: true, items: items, count: items.length, source: 'kv' }, 200, request);
+  return out({ ok: true, kind: 'banner', items: items, count: items.length, source: 'kv' }, 200, request);
 }

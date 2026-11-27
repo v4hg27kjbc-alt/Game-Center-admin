@@ -1448,6 +1448,7 @@ td.check-col { width: 34px; text-align: center; }
       <a href="#" class="nav-item nav-primary-item" data-page="maint" data-role="owner,admin">维护控制</a>
       <a href="#" class="nav-item nav-primary-item" data-page="banners" data-role="owner,admin">横幅管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="ads" data-role="owner,admin">广告管理</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="toasts" data-role="owner,admin">通知管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="goods" data-role="owner,admin">商品管理</a>
       <button type="button" class="nav-divider nav-more-toggle" id="navMoreToggle" aria-expanded="true" aria-controls="navMoreGroup" title="展开 / 收起更多功能">
         <span>更多</span>
@@ -2112,12 +2113,12 @@ td.check-col { width: 34px; text-align: center; }
         </div>
       </section>
 
-      <!-- 横幅管理 -->
+            <!-- 横幅管理（分类一：横幅） -->
       <section id="page-banners" class="page hidden">
         <div class="toolbar">
           <div>
-            <div class="toolbar-title">横幅管理</div>
-            <p class="sub-note">统一管理主站全部横幅（首页主横幅 / 顶部通知条 / 新上架条 / 底部常驻），支持新增、编辑、启停、排序、删除，并记录来源（内置 / 后台配置）。数据与主站 <code>/api/banners</code> 共用同一份 KV（NEWS_KV → site:banners:v1），此处保存后主站刷新即生效；KV 为空时列表展示主站内置兜底横幅，点「导入内置横幅」即可接管编辑。</p>
+            <div class="toolbar-title">横幅管理 · 横幅分类</div>
+            <p class="sub-note">内置登记主站首开实测的全部 4 项横幅：AI 模型提示条 <code>gcMhBar</code>、新上架 A320 推广条 <code>gcLaunchBanner</code>、一封信更新条 <code>updateBanner</code>、首屏主视觉轮播 <code>heroBanner</code>（三分类合计 8 项：横幅 4 / 广告 2 / 通知 2）。每项可单独启用或停用：停用或删除后主站立即不展示，启用后立即出现（接口返回 <code>no-store</code>，无缓存）。序号仅表示优先级，数字越小越靠前，直接改数字即可调整顺序，不再使用上移 / 下移。</p>
           </div>
         </div>
         <div id="bnStatus" class="list-status"></div>
@@ -2125,23 +2126,25 @@ td.check-col { width: 34px; text-align: center; }
         <div class="table-card" style="margin-bottom:16px">
           <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
             <button class="btn btn-primary" id="bnAddBtn" type="button">新增横幅</button>
-            <button class="btn btn-ghost" id="bnSeedBtn" type="button">导入内置横幅</button>
             <button class="btn btn-ghost" id="bnRefreshBtn" type="button">刷新</button>
-            <button class="btn btn-ghost" id="bnResetBtn" type="button">恢复主站内置</button>
           </div>
 
           <div id="bnEditor" class="pm-editor hidden">
             <div class="pm-editor-title" id="bnEditorTitle">新增横幅</div>
             <div class="pm-grid">
-              <label class="pm-field"><span>主标题</span><input id="bnTitle" class="cp-soft" maxlength="120" placeholder="如 新上架 · 空客 A320 系列综合研究报告"></label>
-              <label class="pm-field"><span>跳转链接</span><input id="bnHref" class="cp-soft" maxlength="500" placeholder="站内 /pay/a320.html 或 https:// 开头"></label>
-              <label class="pm-field"><span>展示位置</span><select id="bnPosition" class="cp-soft"><option value="hero">首页主横幅</option><option value="top">顶部通知条</option><option value="launch">新上架条</option><option value="bottom">底部常驻</option></select></label>
-              <label class="pm-field"><span>展示形式</span><select id="bnForm" class="cp-soft"><option value="strip">细条</option><option value="card">卡片</option><option value="chip">胶囊按钮</option></select></label>
-              <label class="pm-field"><span>排序（越小越前）</span><input id="bnOrder" class="cp-soft" type="number" value="100"></label>
+              <label class="pm-field"><span>名称（管理标识）</span><input id="bnName" class="cp-soft" maxlength="60" placeholder="如 AI 模型提示条"></label>
+              <label class="pm-field"><span>前端标记（可选）</span><input id="bnKey" class="cp-soft" maxlength="64" placeholder="如 gcMhBar"></label>
+              <label class="pm-field"><span>主标题</span><input id="bnTitle" class="cp-soft" maxlength="120" placeholder="面向用户展示的文案"></label>
+              <label class="pm-field"><span>跳转链接</span><input id="bnHref" class="cp-soft" maxlength="500" placeholder="站内 /pay/a320.html 或 https:// 开头，可留空"></label>
+              <label class="pm-field"><span>投放位置</span><select id="bnSlot" class="cp-soft"></select></label>
+              <label class="pm-field"><span>显示次数</span><select id="bnFreq" class="cp-soft"></select></label>
+              <label class="pm-field"><span>优先级（越小越靠前）</span><input id="bnOrder" class="cp-soft" type="number" value="10"></label>
               <label class="pm-field pm-inline"><input type="checkbox" id="bnEnabled" checked><span>启用</span></label>
               <label class="pm-field pm-inline"><input type="checkbox" id="bnClosable" checked><span>允许用户关闭</span></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="bnUseDefault" checked><span>未上传图片时用默认图</span></label>
             </div>
-            <label class="pm-field pm-wide"><span>副文案</span><textarea id="bnSub" class="cp-soft" rows="2" maxlength="300" placeholder="如 约 3.5 万字，¥5 一次购买长期可读"></textarea></label>
+            <label class="pm-field pm-wide"><span>副文案</span><textarea id="bnSub" class="cp-soft" rows="2" maxlength="300" placeholder="辅助说明文案，可留空"></textarea></label>
+            <label class="pm-field pm-wide"><span>图片地址（留空自动使用默认图）</span><input id="bnImage" class="cp-soft" maxlength="500" placeholder="粘贴图片地址，如 /img/banner.png 或 https:// 开头；留空则用默认图"></label>
             <div class="pm-actions">
               <button class="btn btn-primary" id="bnSaveBtn" type="button">保存</button>
               <button class="btn btn-ghost" id="bnCancelBtn" type="button">取消</button>
@@ -2152,8 +2155,9 @@ td.check-col { width: 34px; text-align: center; }
           <table class="table">
             <thead>
               <tr>
-                <th style="width:56px">排序</th><th style="width:64px">状态</th><th style="width:96px">位置</th><th style="width:88px">形式</th>
-                <th>横幅内容</th><th style="width:180px">跳转链接</th><th style="width:76px">来源</th><th style="width:230px">操作</th>
+                <th style="width:88px">优先级</th><th style="width:64px">状态</th><th style="width:132px">投放位置</th>
+                <th style="width:104px">显示次数</th><th>内容</th><th style="width:84px">图片</th>
+                <th style="width:60px">来源</th><th style="width:92px">操作</th>
               </tr>
             </thead>
             <tbody id="bnTbody"></tbody>
@@ -2162,12 +2166,12 @@ td.check-col { width: 34px; text-align: center; }
         </div>
       </section>
 
-      <!-- 广告管理 -->
+            <!-- 广告管理（分类二：广告） -->
       <section id="page-ads" class="page hidden">
         <div class="toolbar">
           <div>
-            <div class="toolbar-title">广告管理</div>
-            <p class="sub-note">自定义添加广告：选择展示位置与形式，填写文案 / 图片 / 链接。数据与主站 <code>/api/ads</code> 共用同一份 KV（NEWS_KV → site:ads:v1），主站顶栏横排按钮即「位置 = 顶部横排 + 形式 = 按钮」的条目；此处保存后主站刷新即生效。</p>
+            <div class="toolbar-title">广告管理 · 广告分类</div>
+            <p class="sub-note">内置登记主站首开实测的全部 2 项广告：C919 免费弹窗 <code>gcV35Ad</code>（全屏遮罩，条件性出现）、深度研读浮动推广卡 <code>gcPromo5</code>（右下浮动，每会话一次）。广告与横幅、通知分开管理，每条可单独启用或停用，改动后主站立即生效；未上传图片时自动使用默认图。</p>
           </div>
         </div>
         <div id="adStatus" class="list-status"></div>
@@ -2175,24 +2179,25 @@ td.check-col { width: 34px; text-align: center; }
         <div class="table-card" style="margin-bottom:16px">
           <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
             <button class="btn btn-primary" id="adAddBtn" type="button">新增广告</button>
-            <button class="btn btn-ghost" id="adSeedBtn" type="button">导入内置广告</button>
             <button class="btn btn-ghost" id="adRefreshBtn" type="button">刷新</button>
-            <button class="btn btn-ghost" id="adResetBtn" type="button">恢复主站内置</button>
           </div>
 
           <div id="adEditor" class="pm-editor hidden">
             <div class="pm-editor-title" id="adEditorTitle">新增广告</div>
             <div class="pm-grid">
-              <label class="pm-field"><span>标题</span><input id="adTitle" class="cp-soft" maxlength="120" placeholder="如 A320 研读 ¥5"></label>
-              <label class="pm-field"><span>跳转链接</span><input id="adHref" class="cp-soft" maxlength="500" placeholder="站内 /pay/a320.html 或 https:// 开头"></label>
-              <label class="pm-field"><span>展示位置</span><select id="adPosition" class="cp-soft"><option value="top">顶部横排</option><option value="side">侧栏</option><option value="bottom">页脚上方</option><option value="float">悬浮</option></select></label>
-              <label class="pm-field"><span>展示形式</span><select id="adForm" class="cp-soft"><option value="button">按钮横排</option><option value="card">图文卡片</option><option value="text">纯文字链接</option><option value="image">图片横幅</option></select></label>
-              <label class="pm-field"><span>角标</span><input id="adBadge" class="cp-soft" maxlength="24" placeholder="如 ¥5 / 新上架，可留空"></label>
-              <label class="pm-field"><span>排序（越小越前）</span><input id="adOrder" class="cp-soft" type="number" value="100"></label>
+              <label class="pm-field"><span>名称（管理标识）</span><input id="adName" class="cp-soft" maxlength="60" placeholder="如 AI 模型提示条"></label>
+              <label class="pm-field"><span>前端标记（可选）</span><input id="adKey" class="cp-soft" maxlength="64" placeholder="如 gcMhBar"></label>
+              <label class="pm-field"><span>主标题</span><input id="adTitle" class="cp-soft" maxlength="120" placeholder="面向用户展示的文案"></label>
+              <label class="pm-field"><span>跳转链接</span><input id="adHref" class="cp-soft" maxlength="500" placeholder="站内 /pay/a320.html 或 https:// 开头，可留空"></label>
+              <label class="pm-field"><span>投放位置</span><select id="adSlot" class="cp-soft"></select></label>
+              <label class="pm-field"><span>显示次数</span><select id="adFreq" class="cp-soft"></select></label>
+              <label class="pm-field"><span>优先级（越小越靠前）</span><input id="adOrder" class="cp-soft" type="number" value="10"></label>
               <label class="pm-field pm-inline"><input type="checkbox" id="adEnabled" checked><span>启用</span></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="adClosable" checked><span>允许用户关闭</span></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="adUseDefault" checked><span>未上传图片时用默认图</span></label>
             </div>
-            <label class="pm-field pm-wide"><span>副文案</span><textarea id="adSub" class="cp-soft" rows="2" maxlength="300" placeholder="如 空客 A320 系列综合研究报告"></textarea></label>
-            <label class="pm-field pm-wide"><span>图片地址（形式为「图片横幅 / 图文卡片」时生效）</span><input id="adImage" class="cp-soft" maxlength="500" placeholder="粘贴主站图片地址，如 /img/a320.png 或 https:// 开头"></label>
+            <label class="pm-field pm-wide"><span>副文案</span><textarea id="adSub" class="cp-soft" rows="2" maxlength="300" placeholder="辅助说明文案，可留空"></textarea></label>
+            <label class="pm-field pm-wide"><span>图片地址（留空自动使用默认图）</span><input id="adImage" class="cp-soft" maxlength="500" placeholder="粘贴图片地址，如 /img/banner.png 或 https:// 开头；留空则用默认图"></label>
             <div class="pm-actions">
               <button class="btn btn-primary" id="adSaveBtn" type="button">保存</button>
               <button class="btn btn-ghost" id="adCancelBtn" type="button">取消</button>
@@ -2203,13 +2208,67 @@ td.check-col { width: 34px; text-align: center; }
           <table class="table">
             <thead>
               <tr>
-                <th style="width:56px">排序</th><th style="width:64px">状态</th><th style="width:88px">位置</th><th style="width:96px">形式</th>
-                <th>广告内容</th><th style="width:170px">跳转链接</th><th style="width:64px">角标</th><th style="width:76px">来源</th><th style="width:230px">操作</th>
+                <th style="width:88px">优先级</th><th style="width:64px">状态</th><th style="width:132px">投放位置</th>
+                <th style="width:104px">显示次数</th><th>内容</th><th style="width:84px">图片</th>
+                <th style="width:60px">来源</th><th style="width:92px">操作</th>
               </tr>
             </thead>
             <tbody id="adTbody"></tbody>
           </table>
           <p id="adEmpty" class="empty hidden">暂无广告</p>
+        </div>
+      </section>
+
+      <!-- 通知管理（分类三：通知） -->
+      <section id="page-toasts" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">通知管理 · 通知分类</div>
+            <p class="sub-note">内置登记主站首开实测的全部 2 项通知：体验全面升级 <code>announceToast</code>（顶部滑入）、徽章解锁 <code>badgeToast</code>（居中 toast，自动消失）。通知与横幅、广告分开管理，每条可单独启用或停用，停用或删除后主站立即不再弹出。</p>
+          </div>
+        </div>
+        <div id="ntStatus" class="list-status"></div>
+
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            <button class="btn btn-primary" id="ntAddBtn" type="button">新增通知</button>
+            <button class="btn btn-ghost" id="ntRefreshBtn" type="button">刷新</button>
+          </div>
+
+          <div id="ntEditor" class="pm-editor hidden">
+            <div class="pm-editor-title" id="ntEditorTitle">新增通知</div>
+            <div class="pm-grid">
+              <label class="pm-field"><span>名称（管理标识）</span><input id="ntName" class="cp-soft" maxlength="60" placeholder="如 AI 模型提示条"></label>
+              <label class="pm-field"><span>前端标记（可选）</span><input id="ntKey" class="cp-soft" maxlength="64" placeholder="如 gcMhBar"></label>
+              <label class="pm-field"><span>主标题</span><input id="ntTitle" class="cp-soft" maxlength="120" placeholder="面向用户展示的文案"></label>
+              <label class="pm-field"><span>跳转链接</span><input id="ntHref" class="cp-soft" maxlength="500" placeholder="站内 /pay/a320.html 或 https:// 开头，可留空"></label>
+              <label class="pm-field"><span>投放位置</span><select id="ntSlot" class="cp-soft"></select></label>
+              <label class="pm-field"><span>显示次数</span><select id="ntFreq" class="cp-soft"></select></label>
+              <label class="pm-field"><span>优先级（越小越靠前）</span><input id="ntOrder" class="cp-soft" type="number" value="10"></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="ntEnabled" checked><span>启用</span></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="ntClosable" checked><span>允许用户关闭</span></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="ntUseDefault" checked><span>未上传图片时用默认图</span></label>
+            </div>
+            <label class="pm-field pm-wide"><span>副文案</span><textarea id="ntSub" class="cp-soft" rows="2" maxlength="300" placeholder="辅助说明文案，可留空"></textarea></label>
+            <label class="pm-field pm-wide"><span>图片地址（留空自动使用默认图）</span><input id="ntImage" class="cp-soft" maxlength="500" placeholder="粘贴图片地址，如 /img/banner.png 或 https:// 开头；留空则用默认图"></label>
+            <div class="pm-actions">
+              <button class="btn btn-primary" id="ntSaveBtn" type="button">保存</button>
+              <button class="btn btn-ghost" id="ntCancelBtn" type="button">取消</button>
+              <span id="ntEditHint" class="pm-hint"></span>
+            </div>
+          </div>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:88px">优先级</th><th style="width:64px">状态</th><th style="width:132px">投放位置</th>
+                <th style="width:104px">显示次数</th><th>内容</th><th style="width:84px">图片</th>
+                <th style="width:60px">来源</th><th style="width:92px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="ntTbody"></tbody>
+          </table>
+          <p id="ntEmpty" class="empty hidden">暂无通知</p>
         </div>
       </section>
 
@@ -2930,7 +2989,7 @@ td.check-col { width: 34px; text-align: center; }
   function switchPage(name) {
     // 敏感面板前置身份验证（登录密码）
     if (typeof requireGate === 'function' && !requireGate(name)) return;
-    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'goods', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
+    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'toasts', 'goods', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
     for (var i = 0; i < pages.length; i++) {
       var pg = $('page-' + pages[i]);
       if (pg) pg.classList.toggle('hidden', pages[i] !== name);
@@ -2939,7 +2998,7 @@ td.check-col { width: 34px; text-align: center; }
     for (var j = 0; j < navs.length; j++) {
       navs[j].classList.toggle('active', navs[j].getAttribute('data-page') === name);
     }
-    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', goods: '商品管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
+    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', toasts: '通知管理', goods: '商品管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
     $('pageTitle').textContent = titles[name] || '';
     if (name === 'dashboard') { loadStats(); renderTrend(); renderRecent(); renderNotes(); refreshLivePanels(); }
     if (name === 'sms') renderSmsPage();
@@ -2953,6 +3012,7 @@ td.check-col { width: 34px; text-align: center; }
     if (name === 'maint') renderMaintPage();
     if (name === 'banners') renderBannerPage();
     if (name === 'ads') renderAdPage();
+    if (name === 'toasts') renderToastPage();
     if (name === 'goods') renderGoodsPage();
     if (name === 'feedbacks') loadFeedbacks();
     if (name === 'recommendations') loadRecommendations(false);
@@ -4661,8 +4721,9 @@ td.check-col { width: 34px; text-align: center; }
   function gcRefreshLinked() {
     try { if (CP_PROJECTS.length) cpRenderProjects(CP_PROJECTS); } catch (e) {}
     try { if (CP_LAST_ROWS.length) cpRender(CP_LAST_ROWS); } catch (e) {}
-    try { if (typeof BN_STATE !== 'undefined' && BN_STATE && BN_STATE.items && BN_STATE.items.length) bnRender(); } catch (e) {}
-    try { if (typeof AD_STATE !== 'undefined' && AD_STATE && AD_STATE.items && AD_STATE.items.length) adRender(); } catch (e) {}
+    try { if (GC_MGR.bn) mgrLoad(GC_MGR.bn); } catch (e) {}
+    try { if (GC_MGR.ad) mgrLoad(GC_MGR.ad); } catch (e) {}
+    try { if (GC_MGR.nt) mgrLoad(GC_MGR.nt); } catch (e) {}
     try { gcDecoOfflineRows($('prdTbody')); } catch (e) {}
   }
   function loadPrdStatus(force) {
@@ -4727,299 +4788,227 @@ td.check-col { width: 34px; text-align: center; }
       .catch(function (e) { pmSetStatus(statusId || 'bnStatus', '排序失败：' + e.message, true); });
   }
 
-  // ---------- 横幅管理 ----------
-  var BN_STATE = { items: [], source: '', bound: false };
+  // ---------- 横幅 / 广告 / 通知 三分类统一管理器 ----------
+  // 设计原则：只保留条目级操作（编辑 / 启用停用 / 删除），不再有「恢复组件」「内置导入」
+  // 「内置广告」「上移下移」等板块级按钮；序号仅表示优先级，直接改数字调整顺序。
+  var GC_MGR = {};
+  var GC_FREQ_LABEL = { 'once-open': '每次打开一次', 'once-session': '每次会话一次', 'once-day': '每日一次', 'always': '不限' };
+  var GC_SLOT_CFG = {
+    bn: [['page-top', '页面最顶端（横贯全宽）'], ['top-second-row', '顶部第 2 行'], ['below-hero', '首屏主视觉下方'], ['hero-center', '首屏正中'], ['top-bar', '顶栏横排'], ['side-bar', '侧栏'], ['footer-top', '页脚上方'], ['custom', '自定义位置']],
+    ad: [['fullscreen-modal', '全屏遮罩弹窗'], ['float-bottom-right', '右下浮动卡'], ['float-bottom-left', '左下浮动卡'], ['top-bar', '顶栏横排'], ['side-bar', '侧栏'], ['footer-top', '页脚上方'], ['page-top', '页面顶端'], ['custom', '自定义位置']],
+    nt: [['top-slide-toast', '顶部滑入通知'], ['center-toast', '居中 Toast'], ['top-bar', '顶栏横排'], ['custom', '自定义位置']]
+  };
 
-  function bnPosLabel(v) {
-    return ({ hero: '首页主横幅', top: '顶部通知条', launch: '新上架条', bottom: '底部常驻' })[v] || v;
+  function mgrCfg(p) {
+    if (p === 'bn') return { p: 'bn', label: '横幅', api: '/api/banners', slots: GC_SLOT_CFG.bn };
+    if (p === 'ad') return { p: 'ad', label: '广告', api: '/api/ads', slots: GC_SLOT_CFG.ad };
+    return { p: 'nt', label: '通知', api: '/api/notices', slots: GC_SLOT_CFG.nt };
   }
-  function bnFormLabel(v) {
-    return ({ strip: '细条', card: '卡片', chip: '胶囊按钮' })[v] || v;
+  function mgrOf(p) {
+    if (!GC_MGR[p]) GC_MGR[p] = { p: p, cfg: mgrCfg(p), items: [], source: '', bound: false, editingId: '' };
+    return GC_MGR[p];
   }
-  function bnLoad() {
-    loadPrdStatus();
-    pmSetStatus('bnStatus', '加载中…');
-    recRequest('/api/banners?all=1').then(function (d) {
-      BN_STATE.items = (d && d.items) || [];
-      BN_STATE.source = (d && d.source) || '';
-      bnRender();
-      var extra = '';
-      if (d && d.kvAvailable === false) extra = '；注意：服务端未绑定 NEWS_KV，保存会失败';
-      pmSetStatus('bnStatus', '共 ' + BN_STATE.items.length + ' 条横幅，当前数据源：'
-        + (BN_STATE.source === 'kv' ? 'KV 已接管（可自由编辑）' : '主站内置兜底（点「导入内置横幅」后可编辑并保存）') + extra);
-    }).catch(function (e) { pmSetStatus('bnStatus', '加载失败：' + e.message, true); });
-  }
-  function bnRender() {
-    var tb = $('bnTbody');
-    if (!tb) return;
-    var rows = [];
-    BN_STATE.items.forEach(function (it) {
-      rows.push('<tr>'
-        + '<td>' + pmEsc(it.order) + '</td>'
-        + '<td>' + (it.enabled ? '<span style="color:#0f766e">启用</span>' : '<span style="color:#94a3b8">停用</span>') + '</td>'
-        + '<td>' + pmEsc(bnPosLabel(it.position)) + '</td>'
-        + '<td>' + pmEsc(bnFormLabel(it.form)) + '</td>'
-        + '<td><div style="font-weight:600;color:#0f172a;font-size:13px">' + pmEsc(it.title || '(无标题)') + '</div>'
-        + (it.sub ? '<div style="color:#64748b;font-size:12px;margin-top:2px">' + pmEsc(it.sub) + '</div>' : '') + '</td>'
-        + '<td style="font-size:12px;color:#475569;word-break:break-all">' + (it.href ? pmEsc(it.href) : '—') + '</td>'
-        + '<td>' + (it.source === 'builtin' ? '内置' : '后台') + '</td>'
-        + '<td><button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '停用' : '启用') + '</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="up" data-id="' + pmEsc(it.id) + '" type="button">上移</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="down" data-id="' + pmEsc(it.id) + '" type="button">下移</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button></td>'
-        + '</tr>');
-    });
-    tb.innerHTML = rows.join('');
-    gcDecoOfflineRows(tb);
-    pmShow('bnEmpty', !rows.length);
-  }
-  function bnFind(id) {
-    for (var i = 0; i < BN_STATE.items.length; i++) {
-      if (BN_STATE.items[i].id === id) return BN_STATE.items[i];
-    }
+  function mgrEl(p, suf) { return $(p + suf); }
+  function mgrFind(st, id) {
+    for (var i = 0; i < st.items.length; i++) { if (st.items[i].id === id) return st.items[i]; }
     return null;
   }
-  function bnOpenEditor(it) {
-    var editing = it || null;
-    pmSetVal('bnTitle', editing ? editing.title : '');
-    pmSetVal('bnSub', editing ? editing.sub : '');
-    pmSetVal('bnHref', editing ? editing.href : '');
-    pmSetVal('bnPosition', editing ? editing.position : 'top');
-    pmSetVal('bnForm', editing ? editing.form : 'strip');
-    pmSetVal('bnOrder', editing ? editing.order : (BN_STATE.items.length ? (Number(BN_STATE.items[BN_STATE.items.length - 1].order) || 0) + 10 : 10));
-    pmSetChecked('bnEnabled', editing ? editing.enabled : true);
-    pmSetChecked('bnClosable', editing ? editing.closable : true);
-    $('bnEditorTitle').textContent = editing ? ('编辑横幅 · ' + editing.id) : '新增横幅';
-    $('bnEditHint').textContent = editing ? ('来源：' + (editing.source === 'builtin' ? '主站内置' : '后台配置') + '；保存后覆盖同 id 条目') : '新增条目 id 自动生成，来源记为后台配置';
-    pmShow('bnEditor', true);
-    var first = $('bnTitle');
-    if (first) first.focus();
+  function mgrSlotLabel(st, v) {
+    var s = st.cfg.slots;
+    for (var i = 0; i < s.length; i++) { if (s[i][0] === v) return s[i][1]; }
+    return v || '—';
   }
-  function bnSave() {
-    var title = pmVal('bnTitle');
-    if (!title) { pmSetStatus('bnStatus', '请填写横幅主标题', true); return; }
-    var hint = $('bnEditHint') ? String($('bnEditHint').textContent || '') : '';
-    var m = hint.match(/编辑横幅 · (\S+)/);
-    var item = {
-      title: title,
-      sub: pmVal('bnSub'),
-      href: pmVal('bnHref'),
-      position: pmVal('bnPosition') || 'top',
-      form: pmVal('bnForm') || 'strip',
-      order: pmNum('bnOrder', 100),
-      enabled: pmChecked('bnEnabled'),
-      closable: pmChecked('bnClosable'),
-      source: 'admin'
-    };
-    if (m) item.id = m[1];
-    var bnOffKey = prdKeyOfHref(item.href);
-    if (bnOffKey && prdIsOff(bnOffKey)) { pmSetStatus('bnStatus', GC_OFFLINE_HINT + '：' + prdLabelOf(bnOffKey), true); return; }
-    pmSetStatus('bnStatus', '保存中…');
-    recRequest('/api/banners', { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
-      pmShow('bnEditor', false);
-      pmSetStatus('bnStatus', '已保存，主站刷新即生效');
-      bnLoad();
-    }).catch(function (e) { pmSetStatus('bnStatus', '保存失败：' + e.message, true); });
-  }
-  function bnBind() {
-    if (BN_STATE.bound) return;
-    BN_STATE.bound = true;
-    if ($('bnAddBtn')) $('bnAddBtn').addEventListener('click', function () { bnOpenEditor(null); });
-    if ($('bnCancelBtn')) $('bnCancelBtn').addEventListener('click', function () { pmShow('bnEditor', false); });
-    if ($('bnSaveBtn')) $('bnSaveBtn').addEventListener('click', bnSave);
-    if ($('bnRefreshBtn')) $('bnRefreshBtn').addEventListener('click', bnLoad);
-    if ($('bnSeedBtn')) $('bnSeedBtn').addEventListener('click', function () {
-      pmSetStatus('bnStatus', '导入中…');
-      recRequest('/api/banners', { method: 'POST', body: { action: 'seed' } }).then(function () {
-        pmSetStatus('bnStatus', '内置横幅已导入，可在列表里编辑保存');
-        bnLoad();
-      }).catch(function (e) { pmSetStatus('bnStatus', '导入失败：' + e.message, true); });
+  function mgrSlotOpts(st, cur) {
+    var out = ['<option value="">请选择投放位置</option>'];
+    var hit = false;
+    st.cfg.slots.forEach(function (s) {
+      if (s[0] === cur) hit = true;
+      out.push('<option value="' + pmEsc(s[0]) + '"' + (s[0] === cur ? ' selected' : '') + '>' + pmEsc(s[1]) + '</option>');
     });
-    if ($('bnResetBtn')) $('bnResetBtn').addEventListener('click', function () {
-      if (!window.confirm('将清空后台保存的全部横幅，恢复为主站内置兜底横幅，确定继续？')) return;
-      pmSetStatus('bnStatus', '恢复中…');
-      recRequest('/api/banners', { method: 'POST', body: { action: 'reset' } }).then(function () {
-        pmSetStatus('bnStatus', '已恢复为主站内置横幅');
-        bnLoad();
-      }).catch(function (e) { pmSetStatus('bnStatus', '恢复失败：' + e.message, true); });
+    if (cur && !hit) out.push('<option value="' + pmEsc(cur) + '" selected>' + pmEsc(cur) + '（原有位置）</option>');
+    return out.join('');
+  }
+  function mgrFreqOpts(cur) {
+    var out = [];
+    Object.keys(GC_FREQ_LABEL).forEach(function (k) {
+      out.push('<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + GC_FREQ_LABEL[k] + '</option>');
     });
-    if ($('bnTbody')) {
-      $('bnTbody').addEventListener('click', function (e) {
-        var t = e.target;
-        var btn = (t && t.closest) ? t.closest('button[data-act]') : null;
-        if (!btn) return;
-        var act = btn.getAttribute('data-act') || '';
-        var id = btn.getAttribute('data-id') || '';
-        var item = bnFind(id);
-        if (act === 'edit') { if (item) bnOpenEditor(item); return; }
-        if (act === 'up') { pmMove(BN_STATE.items, id, -1, '/api/banners', bnLoad, 'bnStatus'); return; }
-        if (act === 'down') { pmMove(BN_STATE.items, id, 1, '/api/banners', bnLoad, 'bnStatus'); return; }
-        if (act === 'toggle') { bnPost({ action: 'toggle', id: id }, '已更新启用状态'); return; }
-        if (act === 'del') {
-          if (!window.confirm('确定删除横幅「' + ((item && item.title) || id) + '」？删除后主站不再展示。')) return;
-          bnPost({ action: 'delete', id: id }, '已删除');
-        }
-      });
-    }
+    return out.join('');
   }
-  function bnPost(body, okMsg) {
-    pmSetStatus('bnStatus', '处理中…');
-    recRequest('/api/banners', { method: 'POST', body: body }).then(function () {
-      pmSetStatus('bnStatus', okMsg || '操作完成，主站刷新即生效');
-      bnLoad();
-    }).catch(function (e) { pmSetStatus('bnStatus', '操作失败：' + e.message, true); });
-  }
-  function renderBannerPage() { bnBind(); bnLoad(); }
+  function mgrFreqLabel(v) { return GC_FREQ_LABEL[v] || v || '—'; }
 
-  // ---------- 广告管理 ----------
-  var AD_STATE = { items: [], source: '', bound: false };
+  function mgrLoad(st) {
+    var cfg = st.cfg;
+    mgrBind(st);
+    pmSetStatus(cfg.p + 'Status', '加载中…');
+    recRequest(cfg.api + '?all=1').then(function (d) {
+      st.items = (d && d.items) || [];
+      st.source = (d && d.source) || '';
+      mgrRender(st);
+      var kvNote = (d && d.kvAvailable === false) ? '；警告：服务端未绑定 NEWS_KV，保存会失败' : '';
+      var srcNote = st.source === 'kv' ? '已接管，改动立即同步主站' : '内置登记清单，首次启停或保存后自动写入并生效';
+      pmSetStatus(cfg.p + 'Status', '共 ' + st.items.length + ' 条' + cfg.label + '；数据源：' + srcNote + kvNote);
+    }).catch(function (e) {
+      pmSetStatus(cfg.p + 'Status', '加载失败：' + e.message, true);
+    });
+  }
 
-  function adPosLabel(v) {
-    return ({ top: '顶部横排', side: '侧栏', bottom: '页脚上方', float: '悬浮' })[v] || v;
-  }
-  function adFormLabel(v) {
-    return ({ button: '按钮横排', card: '图文卡片', text: '纯文字链接', image: '图片横幅' })[v] || v;
-  }
-  function adLoad() {
-    loadPrdStatus();
-    pmSetStatus('adStatus', '加载中…');
-    recRequest('/api/ads?all=1').then(function (d) {
-      AD_STATE.items = (d && d.items) || [];
-      AD_STATE.source = (d && d.source) || '';
-      adRender();
-      var extra = '';
-      if (d && d.kvAvailable === false) extra = '；注意：服务端未绑定 NEWS_KV，保存会失败';
-      pmSetStatus('adStatus', '共 ' + AD_STATE.items.length + ' 条广告，当前数据源：'
-        + (AD_STATE.source === 'kv' ? 'KV 已接管（可自由编辑）' : '主站内置兜底（点「导入内置广告」后可编辑并保存）') + extra);
-    }).catch(function (e) { pmSetStatus('adStatus', '加载失败：' + e.message, true); });
-  }
-  function adRender() {
-    var tb = $('adTbody');
+  function mgrRender(st) {
+    var cfg = st.cfg;
+    var tb = mgrEl(cfg.p, 'Tbody');
     if (!tb) return;
     var rows = [];
-    AD_STATE.items.forEach(function (it) {
-      rows.push('<tr>'
-        + '<td>' + pmEsc(it.order) + '</td>'
-        + '<td>' + (it.enabled ? '<span style="color:#0f766e">启用</span>' : '<span style="color:#94a3b8">停用</span>') + '</td>'
-        + '<td>' + pmEsc(adPosLabel(it.position)) + '</td>'
-        + '<td>' + pmEsc(adFormLabel(it.form)) + '</td>'
-        + '<td><div style="font-weight:600;color:#0f172a;font-size:13px">' + pmEsc(it.title || '(无标题)') + '</div>'
-        + (it.sub ? '<div style="color:#64748b;font-size:12px;margin-top:2px">' + pmEsc(it.sub) + '</div>' : '')
-        + (it.image ? '<div style="color:#2563eb;font-size:11px;margin-top:2px">图片：' + pmEsc(it.image) + '</div>' : '') + '</td>'
-        + '<td style="font-size:12px;color:#475569;word-break:break-all">' + (it.href ? pmEsc(it.href) : '—') + '</td>'
-        + '<td>' + (it.badge ? pmEsc(it.badge) : '—') + '</td>'
-        + '<td>' + (it.source === 'builtin' ? '内置' : '后台') + '</td>'
-        + '<td><button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '停用' : '启用') + '</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="up" data-id="' + pmEsc(it.id) + '" type="button">上移</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="down" data-id="' + pmEsc(it.id) + '" type="button">下移</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button></td>'
-        + '</tr>');
+    st.items.forEach(function (it) {
+      var img = it.image || it.defaultImage || '';
+      rows.push('<tr data-id="' + pmEsc(it.id) + '">'
+        + '<td><input class="gc-ord" type="number" step="1" data-ord="' + pmEsc(it.id) + '" value="' + pmEsc(it.order) + '" title="优先级：数字越小越靠前"></td>'
+        + '<td>' + (it.enabled ? '<span class="gc-pill on">启用</span>' : '<span class="gc-pill off">停用</span>') + '</td>'
+        + '<td style="font-size:12px;color:#334155">' + pmEsc(mgrSlotLabel(st, it.slot)) + '</td>'
+        + '<td style="font-size:12px;color:#334155">' + pmEsc(mgrFreqLabel(it.freq)) + '</td>'
+        + '<td>'
+        + '<div style="font-weight:600;color:#0f172a;font-size:13px">' + pmEsc(it.name || it.title || '（未命名）') + '</div>'
+        + (it.title ? '<div style="color:#334155;font-size:12px;margin-top:2px">' + pmEsc(it.title) + '</div>' : '')
+        + (it.sub ? '<div style="color:#64748b;font-size:11.5px;margin-top:2px">' + pmEsc(it.sub) + '</div>' : '')
+        + (it.key ? '<div class="gc-kindnote">前端标记：' + pmEsc(it.key) + '</div>' : '')
+        + (it.note ? '<div class="gc-kindnote">' + pmEsc(it.note) + '</div>' : '')
+        + '</td>'
+        + '<td>' + (img ? '<img class="gc-thumb" src="' + pmEsc(img) + '" alt="' + (it.image ? '自定义图' : '默认图') + '" loading="lazy">' : '—') + '</td>'
+        + '<td style="font-size:12px">' + (it.source === 'builtin' ? '内置' : '后台') + '</td>'
+        + '<td><div class="gc-acts-v">'
+        + '<button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button>'
+        + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '停用' : '启用') + '</button>'
+        + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button>'
+        + '</div></td></tr>');
     });
     tb.innerHTML = rows.join('');
-    gcDecoOfflineRows(tb);
-    pmShow('adEmpty', !rows.length);
+    pmShow(cfg.p + 'Empty', !rows.length);
   }
-  function adFind(id) {
-    for (var i = 0; i < AD_STATE.items.length; i++) {
-      if (AD_STATE.items[i].id === id) return AD_STATE.items[i];
+
+  function mgrPost(st, body, okMsg) {
+    var cfg = st.cfg;
+    pmSetStatus(cfg.p + 'Status', '处理中…');
+    recRequest(cfg.api, { method: 'POST', body: body }).then(function () {
+      pmSetStatus(cfg.p + 'Status', (okMsg || '操作完成') + '；主站立即生效（接口无缓存）');
+      mgrLoad(st);
+    }).catch(function (e) {
+      pmSetStatus(cfg.p + 'Status', '操作失败：' + e.message, true);
+    });
+  }
+
+  function mgrBind(st) {
+    if (st.bound) return;
+    st.bound = true;
+    var cfg = st.cfg, p = cfg.p;
+    var addBtn = mgrEl(p, 'AddBtn');
+    if (addBtn) addBtn.addEventListener('click', function () { mgrOpenEditor(st, null); });
+    var rfBtn = mgrEl(p, 'RefreshBtn');
+    if (rfBtn) rfBtn.addEventListener('click', function () { mgrLoad(st); });
+    var svBtn = mgrEl(p, 'SaveBtn');
+    if (svBtn) svBtn.addEventListener('click', function () { mgrSave(st); });
+    var cnBtn = mgrEl(p, 'CancelBtn');
+    if (cnBtn) cnBtn.addEventListener('click', function () { pmShow(p + 'Editor', false); });
+
+    var tb = mgrEl(p, 'Tbody');
+    if (!tb) return;
+    tb.addEventListener('click', function (e) {
+      var t = e.target;
+      var btn = (t && t.closest) ? t.closest('button[data-act]') : null;
+      if (!btn) return;
+      var act = btn.getAttribute('data-act') || '';
+      var id = btn.getAttribute('data-id') || '';
+      var it = mgrFind(st, id);
+      if (act === 'edit') { if (it) mgrOpenEditor(st, it); return; }
+      if (act === 'toggle') {
+        mgrPost(st, { action: 'toggle', id: id, enabled: !(it && it.enabled) },
+          (it && it.enabled) ? '已停用：主站立即不再展示' : '已启用：主站立即展示');
+        return;
+      }
+      if (act === 'del') {
+        var nm = (it && (it.name || it.title)) || id;
+        if (!window.confirm('确定删除' + cfg.label + '「' + nm + '」？删除后主站立即不再展示，此操作不可撤销。')) return;
+        mgrPost(st, { action: 'delete', id: id }, '已删除：主站立即不再展示');
+      }
+    });
+    tb.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var id = t.getAttribute('data-ord');
+      if (!id) return;
+      var v = Number(t.value);
+      if (!isFinite(v)) { pmSetStatus(p + 'Status', '优先级需为数字', true); return; }
+      mgrPost(st, { action: 'order', id: id, order: Math.round(v) }, '优先级已改为 ' + Math.round(v) + '（数字越小越靠前）');
+    });
+  }
+
+  function mgrOpenEditor(st, it) {
+    var cfg = st.cfg, p = cfg.p;
+    st.editingId = it ? it.id : '';
+    pmSetVal(p + 'Name', it ? (it.name || '') : '');
+    pmSetVal(p + 'Key', it ? (it.key || '') : '');
+    pmSetVal(p + 'Title', it ? (it.title || '') : '');
+    pmSetVal(p + 'Sub', it ? (it.sub || '') : '');
+    pmSetVal(p + 'Href', it ? (it.href || '') : '');
+    pmSetVal(p + 'Image', it ? (it.image || '') : '');
+    var last = st.items.length ? Number(st.items[st.items.length - 1].order) : 0;
+    pmSetVal(p + 'Order', it ? it.order : ((isFinite(last) ? last : 0) + 10));
+    var slotSel = mgrEl(p, 'Slot');
+    if (slotSel) slotSel.innerHTML = mgrSlotOpts(st, it ? it.slot : '');
+    var freqSel = mgrEl(p, 'Freq');
+    if (freqSel) freqSel.innerHTML = mgrFreqOpts(it ? it.freq : 'once-open');
+    pmSetChecked(p + 'Enabled', it ? it.enabled : true);
+    pmSetChecked(p + 'Closable', it ? it.closable : true);
+    pmSetChecked(p + 'UseDefault', it ? it.useDefaultImage : true);
+    var ttl = mgrEl(p, 'EditorTitle');
+    if (ttl) ttl.textContent = it ? ('编辑' + cfg.label + ' · ' + (it.name || it.id)) : ('新增' + cfg.label);
+    var hint = mgrEl(p, 'EditHint');
+    if (hint) {
+      hint.textContent = it
+        ? ('来源：' + (it.source === 'builtin' ? '内置登记' : '后台配置') + '；保存后立即同步主站')
+        : ('新增条目 id 自动生成；未上传图片时自动使用默认图；序号仅表示优先级');
     }
-    return null;
+    pmShow(p + 'Editor', true);
+    var nameInput = mgrEl(p, 'Name');
+    if (nameInput && nameInput.focus) nameInput.focus();
   }
-  function adOpenEditor(it) {
-    var editing = it || null;
-    pmSetVal('adTitle', editing ? editing.title : '');
-    pmSetVal('adSub', editing ? editing.sub : '');
-    pmSetVal('adHref', editing ? editing.href : '');
-    pmSetVal('adImage', editing ? editing.image : '');
-    pmSetVal('adPosition', editing ? editing.position : 'top');
-    pmSetVal('adForm', editing ? editing.form : 'button');
-    pmSetVal('adBadge', editing ? editing.badge : '');
-    pmSetVal('adOrder', editing ? editing.order : (AD_STATE.items.length ? (Number(AD_STATE.items[AD_STATE.items.length - 1].order) || 0) + 10 : 10));
-    pmSetChecked('adEnabled', editing ? editing.enabled : true);
-    $('adEditorTitle').textContent = editing ? ('编辑广告 · ' + editing.id) : '新增广告';
-    $('adEditHint').textContent = editing ? ('来源：' + (editing.source === 'builtin' ? '主站内置' : '后台配置') + '；保存后覆盖同 id 条目') : '新增条目 id 自动生成，来源记为后台配置';
-    pmShow('adEditor', true);
-    var first = $('adTitle');
-    if (first) first.focus();
-  }
-  function adSave() {
-    var title = pmVal('adTitle');
-    if (!title) { pmSetStatus('adStatus', '请填写广告标题', true); return; }
-    var hint = $('adEditHint') ? String($('adEditHint').textContent || '') : '';
-    var m = hint.match(/编辑广告 · (\S+)/);
+
+  function mgrSave(st) {
+    var cfg = st.cfg, p = cfg.p;
+    var name = pmVal(p + 'Name');
+    var title = pmVal(p + 'Title');
+    if (!name && !title) { pmSetStatus(p + 'Status', '请至少填写名称或主标题', true); return; }
+    var img = pmVal(p + 'Image');
     var item = {
+      name: name,
+      key: pmVal(p + 'Key'),
       title: title,
-      sub: pmVal('adSub'),
-      href: pmVal('adHref'),
-      image: pmVal('adImage'),
-      position: pmVal('adPosition') || 'top',
-      form: pmVal('adForm') || 'button',
-      badge: pmVal('adBadge'),
-      order: pmNum('adOrder', 100),
-      enabled: pmChecked('adEnabled'),
+      sub: pmVal(p + 'Sub'),
+      href: pmVal(p + 'Href'),
+      image: img,
+      useDefaultImage: img ? pmChecked(p + 'UseDefault') : true,
+      slot: pmVal(p + 'Slot'),
+      freq: pmVal(p + 'Freq'),
+      order: pmNum(p + 'Order', 100),
+      enabled: pmChecked(p + 'Enabled'),
+      closable: pmChecked(p + 'Closable'),
+      defaultImage: '',
       source: 'admin'
     };
-    if (m) item.id = m[1];
-    var adOffKey = prdKeyOfHref(item.href);
-    if (adOffKey && prdIsOff(adOffKey)) { pmSetStatus('adStatus', GC_OFFLINE_HINT + '：' + prdLabelOf(adOffKey), true); return; }
-    pmSetStatus('adStatus', '保存中…');
-    recRequest('/api/ads', { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
-      pmShow('adEditor', false);
-      pmSetStatus('adStatus', '已保存，主站刷新即生效');
-      adLoad();
-    }).catch(function (e) { pmSetStatus('adStatus', '保存失败：' + e.message, true); });
-  }
-  function adPost(body, okMsg) {
-    pmSetStatus('adStatus', '处理中…');
-    recRequest('/api/ads', { method: 'POST', body: body }).then(function () {
-      pmSetStatus('adStatus', okMsg || '操作完成，主站刷新即生效');
-      adLoad();
-    }).catch(function (e) { pmSetStatus('adStatus', '操作失败：' + e.message, true); });
-  }
-  function adBind() {
-    if (AD_STATE.bound) return;
-    AD_STATE.bound = true;
-    if ($('adAddBtn')) $('adAddBtn').addEventListener('click', function () { adOpenEditor(null); });
-    if ($('adCancelBtn')) $('adCancelBtn').addEventListener('click', function () { pmShow('adEditor', false); });
-    if ($('adSaveBtn')) $('adSaveBtn').addEventListener('click', adSave);
-    if ($('adRefreshBtn')) $('adRefreshBtn').addEventListener('click', adLoad);
-    if ($('adSeedBtn')) $('adSeedBtn').addEventListener('click', function () {
-      pmSetStatus('adStatus', '导入中…');
-      recRequest('/api/ads', { method: 'POST', body: { action: 'seed' } }).then(function () {
-        pmSetStatus('adStatus', '内置广告已导入，可在列表里编辑保存');
-        adLoad();
-      }).catch(function (e) { pmSetStatus('adStatus', '导入失败：' + e.message, true); });
+    if (st.editingId) item.id = st.editingId;
+    pmSetStatus(p + 'Status', '保存中…');
+    recRequest(cfg.api, { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
+      pmSetStatus(p + 'Status', (st.editingId ? '已更新' : '已新增') + '：主站立即生效（接口无缓存）' + (img ? '' : '；未填图片，已自动使用默认图'));
+      pmShow(p + 'Editor', false);
+      st.editingId = '';
+      mgrLoad(st);
+    }).catch(function (e) {
+      pmSetStatus(p + 'Status', '保存失败：' + e.message, true);
     });
-    if ($('adResetBtn')) $('adResetBtn').addEventListener('click', function () {
-      if (!window.confirm('将清空后台保存的全部广告，恢复为主站内置兜底广告，确定继续？')) return;
-      pmSetStatus('adStatus', '恢复中…');
-      recRequest('/api/ads', { method: 'POST', body: { action: 'reset' } }).then(function () {
-        pmSetStatus('adStatus', '已恢复为主站内置广告');
-        adLoad();
-      }).catch(function (e) { pmSetStatus('adStatus', '恢复失败：' + e.message, true); });
-    });
-    if ($('adTbody')) {
-      $('adTbody').addEventListener('click', function (e) {
-        var t = e.target;
-        var btn = (t && t.closest) ? t.closest('button[data-act]') : null;
-        if (!btn) return;
-        var act = btn.getAttribute('data-act') || '';
-        var id = btn.getAttribute('data-id') || '';
-        var item = adFind(id);
-        if (act === 'edit') { if (item) adOpenEditor(item); return; }
-        if (act === 'up') { pmMove(AD_STATE.items, id, -1, '/api/ads', adLoad, 'adStatus'); return; }
-        if (act === 'down') { pmMove(AD_STATE.items, id, 1, '/api/ads', adLoad, 'adStatus'); return; }
-        if (act === 'toggle') { adPost({ action: 'toggle', id: id }, '已更新启用状态'); return; }
-        if (act === 'del') {
-          if (!window.confirm('确定删除广告「' + ((item && item.title) || id) + '」？删除后主站不再展示。')) return;
-          adPost({ action: 'delete', id: id }, '已删除');
-        }
-      });
-    }
   }
-  function renderAdPage() { adBind(); adLoad(); }
+
+  function renderBannerPage() { mgrLoad(mgrOf('bn')); }
+  function renderAdPage() { mgrLoad(mgrOf('ad')); }
+  function renderToastPage() { mgrLoad(mgrOf('nt')); }
+
 
   // ---------- 商品管理 ----------
   var PRD_STATE = { items: [], source: '', bound: false };
@@ -8137,6 +8126,12 @@ td.check-col { width: 34px; text-align: center; }
   .gc-proj.off{opacity:.75}
   .gc-proj.off span{color:#94a3b8;text-decoration:line-through}
   .gc-proj.off input{cursor:not-allowed}
+  .gc-acts-v{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+  .gc-acts-v .btn{width:100%;margin:0;height:28px;padding:0 8px;font-size:12px;border-radius:8px}
+  .gc-ord{width:66px;height:32px;text-align:center;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:600;color:#0f172a;background:#fff}
+  .gc-ord:focus{outline:2px solid #bae6fd;border-color:#38bdf8}
+  .gc-thumb{width:64px;height:40px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;display:block}
+  .gc-kindnote{color:#94a3b8;font-size:11px;margin-top:2px;line-height:1.5}
   @media (max-width:680px){
     .gc-actgrid.c3{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
@@ -8146,8 +8141,9 @@ td.check-col { width: 34px; text-align: center; }
   var CFG = [
     { sec: 'page-goods',   cols: 2, ids: ['prdAddBtn', 'prdSeedBtn', 'prdRefreshBtn'], spanFirst: false, spanLast: true },
     { sec: 'page-coupons', cols: 3, ids: ['cpGenBtn', 'cpExportBtn', 'cpSearchBtn', 'cpRefreshBtn', 'cpRevokeSelBtn', 'cpDeleteSelBtn'] },
-    { sec: 'page-banners', cols: 2, ids: ['bnAddBtn', 'bnSeedBtn', 'bnRefreshBtn', 'bnResetBtn'] },
-    { sec: 'page-ads',     cols: 2, ids: ['adAddBtn', 'adSeedBtn', 'adRefreshBtn', 'adResetBtn'] }
+    { sec: 'page-banners', cols: 2, ids: ['bnAddBtn', 'bnRefreshBtn'] },
+    { sec: 'page-ads',     cols: 2, ids: ['adAddBtn', 'adRefreshBtn'] },
+    { sec: 'page-toasts',  cols: 2, ids: ['ntAddBtn', 'ntRefreshBtn'] }
   ];
 
   function build(cfg) {

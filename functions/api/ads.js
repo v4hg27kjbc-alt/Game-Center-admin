@@ -1,66 +1,73 @@
 /**
- * /api/ads —— 后台「广告管理」接口
+ * /api/ads —— 后台「广告管理」接口（广告分类，共 2 项内置登记）
  *
- * 与主站 /api/ads 共用同一份数据：KV 绑定 NEWS_KV，键 site:ads:v1。
- * 后台新增 / 编辑的广告，主站按 position / form 渲染（主站顶栏横排按钮即 position=top + form=button）。
+ * 数据：KV 绑定 NEWS_KV，键 site:ads:v1；主站 /api/ads 读同一份数据。
+ * 内置登记依据主站首开实测（2026-11-27 三次清空站点数据首访取证）：
+ *   5 #gcV35Ad   C919 免费弹窗（全屏遮罩，条件性出现，由 assets/gc-v35.js 注入）
+ *   6 #gcPromo5  深度研读浮动推广卡（右下浮动，首开约 1.5s 出现）
  *
- * GET  /api/ads                       → 公开只读：仅返回 enabled 条目（?position=top,side 可按位置过滤）
- * GET  /api/ads?all=1                 → 需管理员：返回全部条目（KV 为空时回退内置清单）
+ * GET  /api/ads        公开只读：仅 enabled 条目（?position=top 可按位置过滤）
+ * GET  /api/ads?all=1  需管理员：全部条目（KV 为空时回退内置登记清单）
+ * POST /api/ads        需管理员：upsert / delete / toggle / order / reorder / items
  *
- * POST /api/ads                       → 需管理员
- *   { action:'upsert', item:{...} } / { action:'delete', id } / { action:'toggle', id, enabled }
- *   { action:'reorder', ids:[...] } / { action:'seed' } / { action:'reset' } / { items:[...] }
+ * 字段同 /api/banners：id / key / name / title / sub / href / image / defaultImage / useDefaultImage /
+ *   position(top|side|bottom|float，主站兼容) / form(button|card|text|image，主站兼容) / badge /
+ *   slot / freq / enabled / order / closable / source / note / updatedAt
  *
- * 字段：id / title / sub / href / image / position(top|side|bottom|float)
- *       form(button|card|text|image) / badge / enabled / order / source / updatedAt
+ * 响应统一 Cache-Control: no-store（含 CDN-Cache-Control / Pragma），保证改动后主站立即拿到最新状态。
  */
 
 import { isAdmin, json, fail, preflight, readBody, str, genId } from './_utils.js';
 
 const KV_KEY = 'site:ads:v1';
-const MAX_ITEMS = 80;
+const MAX_ITEMS = 60;
 const POSITIONS = ['top', 'side', 'bottom', 'float'];
 const FORMS = ['button', 'card', 'text', 'image'];
+const SLOTS = ['page-top', 'top-bar', 'side-bar', 'footer-top', 'float-bottom-right', 'float-bottom-left', 'fullscreen-modal', 'custom'];
+const FREQS = ['once-open', 'once-session', 'once-day', 'always'];
 
-/** 内置兜底广告（与主站内置清单保持一致） */
+export const DEFAULT_IMAGE = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f59e0b'/%3E%3Cstop offset='1' stop-color='%23dc2626'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='640' height='200' fill='url(%23g)'/%3E%3Ctext x='320' y='112' font-size='28' fill='%23ffffff' font-family='sans-serif' text-anchor='middle'%3E%E6%B0%91%E8%88%AA%E5%AE%A2%E6%9C%BA%E6%94%B6%E8%97%8F%E9%A6%86%3C/text%3E%3C/svg%3E";
+
+/** 内置登记：主站首开实测的全部 2 项广告 */
 export const BUILTIN_ADS = [
   {
-    id: 'builtin-ads-read-737',
-    title: '737 研读 ¥5',
-    sub: '波音 737 系列综合研究报告',
-    href: '/pay/737.html',
+    id: 'builtin-gcv35ad',
+    key: 'gcV35Ad',
+    name: 'C919 免费弹窗',
+    title: 'C919 综合研究报告 · 免费开放',
+    sub: '「免费阅读 C919」「稍后再说」，本次浏览不再打扰',
+    href: '',
     image: '',
-    position: 'top',
-    form: 'button',
+    useDefaultImage: true,
+    position: 'float',
+    form: 'card',
+    badge: '免费',
+    slot: 'fullscreen-modal',
+    freq: 'once-open',
+    enabled: true,
+    order: 50,
+    closable: true,
+    note: '全屏遮罩弹窗，由支持给定条件注入，实测 3 次首访出现 1 次',
+    source: 'builtin'
+  },
+  {
+    id: 'builtin-gcpromo5',
+    key: 'gcPromo5',
+    name: '深度研读浮动推广卡',
+    title: '深度研读 · 点开看介绍与付款',
+    sub: '737 / A320 报告 ¥5，含「广告与横幅设置」入口',
+    href: '',
+    image: '',
+    useDefaultImage: true,
+    position: 'float',
+    form: 'card',
     badge: '¥5',
+    slot: 'float-bottom-right',
+    freq: 'once-session',
     enabled: true,
-    order: 10,
-    source: 'builtin'
-  },
-  {
-    id: 'builtin-ads-read-a320',
-    title: 'A320 研读 ¥5',
-    sub: '空客 A320 系列综合研究报告',
-    href: '/pay/a320.html',
-    image: '',
-    position: 'top',
-    form: 'button',
-    badge: '新上架',
-    enabled: true,
-    order: 20,
-    source: 'builtin'
-  },
-  {
-    id: 'builtin-ads-collection',
-    title: '机型图鉴',
-    sub: '按航司、代际浏览全部收录机型',
-    href: '/aviation-collection.html',
-    image: '',
-    position: 'top',
-    form: 'button',
-    badge: '',
-    enabled: true,
-    order: 30,
+    order: 60,
+    closable: true,
+    note: '右下浮动卡，sessionStorage 控每会话一次，首开约 1.5s 出现',
     source: 'builtin'
   }
 ];
@@ -71,7 +78,7 @@ function bool(v, dflt) {
   return dflt;
 }
 
-function safeLink(v) {
+function safeHref(v) {
   const s = str(v, 500);
   if (!s) return '';
   if (/^\//.test(s)) return s;
@@ -79,27 +86,47 @@ function safeLink(v) {
   return '';
 }
 
+function safeImage(v) {
+  const s = str(v, 2000);
+  if (!s) return '';
+  if (/^\//.test(s)) return s;
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^data:image\//i.test(s)) return s;
+  return '';
+}
+
+function pick(v, allowed, dflt) {
+  const s = str(v, 32);
+  return allowed.indexOf(s) >= 0 ? s : dflt;
+}
+
 function normId(v, idx) {
   const s = str(v, 64).replace(/[^a-zA-Z0-9_\-:.]/g, '');
-  return s || ('ad' + Date.now().toString(36) + '-' + idx);
+  return s || ('a' + Date.now().toString(36) + '-' + idx);
 }
 
 function normalize(raw, idx) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const posRaw = str(r.position, 16);
-  const formRaw = str(r.form, 16);
   const orderNum = Number(r.order);
   return {
     id: normId(r.id, idx),
+    key: str(r.key, 64),
+    name: str(r.name, 60),
     title: str(r.title, 120),
     sub: str(r.sub, 300),
-    href: safeLink(r.href),
-    image: safeLink(r.image),
-    position: POSITIONS.indexOf(posRaw) >= 0 ? posRaw : 'top',
-    form: FORMS.indexOf(formRaw) >= 0 ? formRaw : 'button',
+    href: safeHref(r.href),
+    image: safeImage(r.image),
+    defaultImage: safeImage(r.defaultImage) || DEFAULT_IMAGE,
+    useDefaultImage: bool(r.useDefaultImage, true),
+    position: pick(r.position, POSITIONS, 'float'),
+    form: pick(r.form, FORMS, 'card'),
     badge: str(r.badge, 24),
+    slot: pick(r.slot, SLOTS, 'float-bottom-right'),
+    freq: pick(r.freq, FREQS, 'once-open'),
     enabled: bool(r.enabled, true),
     order: Number.isFinite(orderNum) ? Math.round(orderNum) : 100,
+    closable: bool(r.closable, true),
+    note: str(r.note, 300),
     source: str(r.source, 16) || 'admin',
     updatedAt: Number(r.updatedAt) || 0
   };
@@ -118,6 +145,10 @@ function normalizeList(list) {
   return out.sort(function (a, b) {
     return (a.order - b.order) || String(a.id).localeCompare(String(b.id));
   });
+}
+
+function builtinList() {
+  return normalizeList(BUILTIN_ADS.map(function (b, i) { return normalize(b, i); }));
 }
 
 async function kvGet(env) {
@@ -141,6 +172,15 @@ async function kvPut(env, items) {
   );
 }
 
+function out(data, status, request) {
+  return json(data, status, request, {
+    'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+    'CDN-Cache-Control': 'no-store',
+    'Pragma': 'no-cache',
+    'Expires': '0'
+  });
+}
+
 export async function onRequestOptions(context) {
   return preflight(context.request) || new Response(null, { status: 204 });
 }
@@ -151,15 +191,16 @@ export async function onRequestGet(context) {
   if (pf) return pf;
   const url = new URL(request.url);
   const wantAll = url.searchParams.get('all') === '1';
-  const posFilter = str(url.searchParams.get('position'), 64);
+  const posFilter = str(url.searchParams.get('position'), 16);
   const store = await kvGet(env);
   const hasKv = !!(store.items && store.items.length);
-  const base = hasKv ? store.items : BUILTIN_ADS.map(function (a, i) { return normalize(a, i); });
+  const base = hasKv ? store.items : builtinList();
 
   if (wantAll) {
     if (!(await isAdmin(request, env))) return fail('未授权：请先登录后台', 401, request);
-    return json({
+    return out({
       ok: true,
+      kind: 'ad',
       items: base,
       count: base.length,
       source: hasKv ? 'kv' : 'builtin',
@@ -167,13 +208,13 @@ export async function onRequestGet(context) {
     }, 200, request);
   }
 
-  let items = base.filter(function (a) { return a.enabled; });
-  if (posFilter) {
-    const want = posFilter.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-    if (want.length) items = items.filter(function (a) { return want.indexOf(a.position) >= 0; });
+  let items = base.filter(function (b) { return b.enabled; });
+  if (posFilter && POSITIONS.indexOf(posFilter) >= 0) {
+    items = items.filter(function (b) { return b.position === posFilter; });
   }
-  return json({
+  return out({
     ok: true,
+    kind: 'ad',
     items: items,
     count: items.length,
     source: hasKv ? 'kv' : 'builtin',
@@ -190,39 +231,49 @@ export async function onRequestPost(context) {
 
   const body = await readBody(request);
   const store = await kvGet(env);
-  let items = store.items && store.items.length ? store.items.slice() : [];
+  let items = store.items && store.items.length ? store.items.slice() : builtinList();
   const action = str(body.action, 16);
 
-  if (action === 'seed') {
-    const existing = {};
-    items.forEach(function (it) { existing[it.id] = true; });
-    BUILTIN_ADS.forEach(function (a, i) {
-      if (existing[a.id]) return;
-      const n = normalize(a, i);
-      n.source = 'builtin';
-      items.push(n);
-    });
-  } else if (action === 'reset') {
-    items = [];
-  } else if (action === 'upsert') {
-    const n = normalize(body.item, items.length);
+  if (action === 'reset') {
+    await env.NEWS_KV.delete(KV_KEY);
+    const base = builtinList();
+    return out({ ok: true, kind: 'ad', items: base, count: base.length, source: 'builtin' }, 200, request);
+  }
+
+  if (action === 'upsert') {
+    const src = body.item && typeof body.item === 'object' ? body.item : {};
+    const n = normalize(src, items.length);
     n.updatedAt = Date.now();
-    if (!body.item || !str(body.item.id, 64)) n.id = genId('ad');
-    n.source = str((body.item || {}).source, 16) || 'admin';
+    if (!str(src.id, 64)) n.id = genId('ad');
+    n.source = str(src.source, 16) || 'admin';
     let hit = -1;
     for (let i = 0; i < items.length; i++) { if (items[i].id === n.id) { hit = i; break; } }
     if (hit >= 0) items[hit] = n; else items.push(n);
   } else if (action === 'delete') {
     const id = str(body.id, 64);
     if (!id) return fail('缺少 id', 400, request);
-    items = items.filter(function (x) { return x.id !== id; });
+    items = items.filter(function (x) { return x.id !== id && x.key !== id; });
   } else if (action === 'toggle') {
     const id = str(body.id, 64);
     if (!id) return fail('缺少 id', 400, request);
     let hit = -1;
-    for (let i = 0; i < items.length; i++) { if (items[i].id === id) { hit = i; break; } }
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].id === id || items[i].key === id) { hit = i; break; }
+    }
     if (hit < 0) return fail('广告不存在', 404, request);
     items[hit].enabled = bool(body.enabled, !items[hit].enabled);
+    items[hit].updatedAt = Date.now();
+  } else if (action === 'order') {
+    const id = str(body.id, 64);
+    const orderNum = Number(body.order);
+    if (!id) return fail('缺少 id', 400, request);
+    if (!Number.isFinite(orderNum)) return fail('order 必须为数字', 400, request);
+    let hit = -1;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].id === id || items[i].key === id) { hit = i; break; }
+    }
+    if (hit < 0) return fail('广告不存在', 404, request);
+    items[hit].order = Math.round(orderNum);
     items[hit].updatedAt = Date.now();
   } else if (action === 'reorder') {
     const ids = Array.isArray(body.ids) ? body.ids.map(function (v) { return str(v, 64); }) : [];
@@ -251,10 +302,6 @@ export async function onRequestPost(context) {
   }
 
   items = normalizeList(items);
-  if (action === 'reset') {
-    await env.NEWS_KV.delete(KV_KEY);
-    return json({ ok: true, items: BUILTIN_ADS.map(function (a, i) { return normalize(a, i); }), count: BUILTIN_ADS.length, source: 'builtin' }, 200, request);
-  }
   await kvPut(env, items);
-  return json({ ok: true, items: items, count: items.length, source: 'kv' }, 200, request);
+  return out({ ok: true, kind: 'ad', items: items, count: items.length, source: 'kv' }, 200, request);
 }

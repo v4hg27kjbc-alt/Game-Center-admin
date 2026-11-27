@@ -18,6 +18,8 @@
 import { preflight, json, fail, isAdmin, readBody } from './_utils.js';
 import { normProjectKeys } from './_lib/data/projects.js';
 
+import { BUILTIN_PRODUCTS } from './products.js';
+
 const INDEX_KEY = 'coupon:index:v1';
 const MAX_INDEX = 5000;
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // 剔除 I L O U，避免肉眼混淆
@@ -61,7 +63,26 @@ function adminNameOf(request) {
   return String(request.headers.get('cf-connecting-ip') || 'admin').slice(0, 40);
 }
 
-async function handleGen(kv, request, body) {
+
+/** 读取商品上下架状态，返回「已下架」项目 key 集合 */
+async function disabledProductKeys(env) {
+  let list = null;
+  const kvp = env && env.NEWS_KV;
+  if (kvp && typeof kvp.get === 'function') {
+    try {
+      const raw = await kvp.get('site:products:v1');
+      if (raw) list = JSON.parse(raw);
+    } catch (e) { list = null; }
+  }
+  if (!Array.isArray(list) || !list.length) list = BUILTIN_PRODUCTS;
+  const off = {};
+  list.forEach(function (it) {
+    if (it && it.id && it.enabled === false) off[String(it.id).toLowerCase()] = true;
+  });
+  return off;
+}
+
+async function handleGen(env, kv, request, body) {
   let count = parseInt(body.count, 10);
   if (!Number.isFinite(count) || count <= 0) count = 10;
   if (count > 200) count = 200;
@@ -70,6 +91,11 @@ async function handleGen(kv, request, body) {
   if (!prefix) prefix = 'GC';
 
   const projectKeys = normProjectKeys(body.projectKeys);
+  if (projectKeys.length) {
+    const off = await disabledProductKeys(env);
+    const bad = projectKeys.filter(function (k) { return off[String(k).toLowerCase()]; });
+    if (bad.length) return fail('目前已下架，无法进行操作：' + bad.join('、'), 409, request);
+  }
   const type = String(body.type || '通用券').slice(0, 40);
   const value = String(body.value || '').slice(0, 40);
   const note = String(body.note || '').slice(0, 200);
@@ -265,7 +291,7 @@ export async function onRequestPost(context) {
   if (!body || !body.action) return fail('参数不完整', 400, request);
   const action = String(body.action);
 
-  if (action === 'gen') return handleGen(kv, request, body);
+  if (action === 'gen') return handleGen(env, kv, request, body);
   if (action === 'revoke') return handleBatch(kv, request, body, 'revoke');
   if (action === 'delete') return handleBatch(kv, request, body, 'delete');
 

@@ -4635,6 +4635,84 @@ td.check-col { width: 34px; text-align: center; }
   function pmVal(id) { var el = $(id); return el ? String(el.value == null ? '' : el.value).trim() : ''; }
   function pmNum(id, dflt) { var v = Number(pmVal(id)); return isFinite(v) ? v : dflt; }
   function pmChecked(id) { var el = $(id); return !!(el && el.checked); }
+
+  /* ===== v3.8 商品上下架状态 · 全局联动 ===== */
+  var GC_OFFLINE_HINT = '目前已下架，无法进行操作';
+  var PRD_STATUS = { map: {}, loadedAt: 0, inflight: null };
+  var CP_PROJECTS = [];
+  var CP_LAST_ROWS = [];
+
+  function prdKeyOfHref(href) {
+    var s = String(href || '');
+    var m = s.match(/\/(?:read|pay|product|report)\/([A-Za-z0-9_-]+)\.html/i);
+    return m ? String(m[1]).toLowerCase() : '';
+  }
+  function prdIsOff(key) {
+    var k = String(key || '').toLowerCase();
+    if (!k) return false;
+    var st = PRD_STATUS.map[k];
+    return !!(st && st.enabled === false);
+  }
+  function prdLabelOf(key) {
+    var k = String(key || '').toLowerCase();
+    var st = PRD_STATUS.map[k];
+    return (st && st.name) ? st.name : k;
+  }
+  function gcRefreshLinked() {
+    try { if (CP_PROJECTS.length) cpRenderProjects(CP_PROJECTS); } catch (e) {}
+    try { if (CP_LAST_ROWS.length) cpRender(CP_LAST_ROWS); } catch (e) {}
+    try { if (typeof BN_STATE !== 'undefined' && BN_STATE && BN_STATE.items && BN_STATE.items.length) bnRender(); } catch (e) {}
+    try { if (typeof AD_STATE !== 'undefined' && AD_STATE && AD_STATE.items && AD_STATE.items.length) adRender(); } catch (e) {}
+    try { gcDecoOfflineRows($('prdTbody')); } catch (e) {}
+  }
+  function loadPrdStatus(force) {
+    var now = Date.now();
+    if (!force && PRD_STATUS.inflight) return PRD_STATUS.inflight;
+    if (!force && PRD_STATUS.loadedAt && (now - PRD_STATUS.loadedAt) < 15000) return Promise.resolve(PRD_STATUS.map);
+    PRD_STATUS.inflight = recRequest('/api/products?all=1', { method: 'GET' }).then(function (data) {
+      var items = (data && data.items) || [];
+      var map = {};
+      items.forEach(function (it) {
+        if (!it || !it.id) return;
+        map[String(it.id).toLowerCase()] = { enabled: it.enabled !== false, name: it.short || it.name || it.id };
+      });
+      PRD_STATUS.map = map;
+      PRD_STATUS.loadedAt = Date.now();
+      PRD_STATUS.inflight = null;
+      gcRefreshLinked();
+      return map;
+    }).catch(function () { PRD_STATUS.inflight = null; return PRD_STATUS.map; });
+    return PRD_STATUS.inflight;
+  }
+  /** 表格里若某行链接指向已下架商品：打「已下架·禁用」标签，并禁用 编辑/启停/排序 按钮（保留删除） */
+  function gcDecoOfflineRows(tb) {
+    if (!tb || !tb.querySelectorAll) return;
+    var trs = tb.querySelectorAll('tr');
+    Array.prototype.forEach.call(trs, function (tr) {
+      var tds = tr.querySelectorAll('td');
+      var hrefTd = null, key = '';
+      for (var i = 0; i < tds.length; i++) {
+        var k = prdKeyOfHref(tds[i].textContent);
+        if (k) { hrefTd = tds[i]; key = k; break; }
+      }
+      if (!key || !prdIsOff(key)) { tr.classList.remove('gc-row-off'); return; }
+      tr.classList.add('gc-row-off');
+      if (hrefTd && !hrefTd.querySelector('.gc-pill.off')) {
+        var b = document.createElement('span');
+        b.className = 'gc-pill off';
+        b.textContent = '已下架·禁用';
+        b.title = GC_OFFLINE_HINT;
+        hrefTd.appendChild(document.createTextNode(' '));
+        hrefTd.appendChild(b);
+      }
+      Array.prototype.forEach.call(tr.querySelectorAll('button[data-act]'), function (btn) {
+        if (btn.getAttribute('data-act') === 'del') return;
+        btn.disabled = true;
+        btn.setAttribute('title', GC_OFFLINE_HINT);
+      });
+    });
+  }
+
   function pmSetVal(id, v) { var el = $(id); if (el) el.value = (v == null ? '' : v); }
   function pmSetChecked(id, v) { var el = $(id); if (el) el.checked = !!v; }
   function pmMove(items, id, dir, path, reload, statusId) {
@@ -4659,6 +4737,7 @@ td.check-col { width: 34px; text-align: center; }
     return ({ strip: '细条', card: '卡片', chip: '胶囊按钮' })[v] || v;
   }
   function bnLoad() {
+    loadPrdStatus();
     pmSetStatus('bnStatus', '加载中…');
     recRequest('/api/banners?all=1').then(function (d) {
       BN_STATE.items = (d && d.items) || [];
@@ -4692,6 +4771,7 @@ td.check-col { width: 34px; text-align: center; }
         + '</tr>');
     });
     tb.innerHTML = rows.join('');
+    gcDecoOfflineRows(tb);
     pmShow('bnEmpty', !rows.length);
   }
   function bnFind(id) {
@@ -4733,6 +4813,8 @@ td.check-col { width: 34px; text-align: center; }
       source: 'admin'
     };
     if (m) item.id = m[1];
+    var bnOffKey = prdKeyOfHref(item.href);
+    if (bnOffKey && prdIsOff(bnOffKey)) { pmSetStatus('bnStatus', GC_OFFLINE_HINT + '：' + prdLabelOf(bnOffKey), true); return; }
     pmSetStatus('bnStatus', '保存中…');
     recRequest('/api/banners', { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
       pmShow('bnEditor', false);
@@ -4800,6 +4882,7 @@ td.check-col { width: 34px; text-align: center; }
     return ({ button: '按钮横排', card: '图文卡片', text: '纯文字链接', image: '图片横幅' })[v] || v;
   }
   function adLoad() {
+    loadPrdStatus();
     pmSetStatus('adStatus', '加载中…');
     recRequest('/api/ads?all=1').then(function (d) {
       AD_STATE.items = (d && d.items) || [];
@@ -4835,6 +4918,7 @@ td.check-col { width: 34px; text-align: center; }
         + '</tr>');
     });
     tb.innerHTML = rows.join('');
+    gcDecoOfflineRows(tb);
     pmShow('adEmpty', !rows.length);
   }
   function adFind(id) {
@@ -4878,6 +4962,8 @@ td.check-col { width: 34px; text-align: center; }
       source: 'admin'
     };
     if (m) item.id = m[1];
+    var adOffKey = prdKeyOfHref(item.href);
+    if (adOffKey && prdIsOff(adOffKey)) { pmSetStatus('adStatus', GC_OFFLINE_HINT + '：' + prdLabelOf(adOffKey), true); return; }
     pmSetStatus('adStatus', '保存中…');
     recRequest('/api/ads', { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
       pmShow('adEditor', false);
@@ -4962,6 +5048,7 @@ td.check-col { width: 34px; text-align: center; }
     return out;
   }
   function prdLoad() {
+    loadPrdStatus(true);
     pmSetStatus('prdStatus', '加载中…');
     recRequest('/api/products?all=1').then(function (d) {
       PRD_STATE.items = (d && d.items) || [];
@@ -4981,7 +5068,7 @@ td.check-col { width: 34px; text-align: center; }
       var acts = (it.actions || []).map(function (a) { return pmEsc(a.label); }).join(' / ') || '—';
       rows.push('<tr>'
         + '<td>' + pmEsc(it.order) + '</td>'
-        + '<td>' + (it.enabled ? '<span style="color:#0f766e">上架</span>' : '<span style="color:#94a3b8">下架</span>') + '</td>'
+        + '<td>' + (it.enabled ? '<span class="gc-pill on">已上架</span>' : '<span class="gc-pill off">已下架</span>') + '</td>'
         + '<td><code style="font-size:12px">' + pmEsc(it.id) + '</code></td>'
         + '<td><div style="font-weight:600;color:#0f172a;font-size:13px">' + pmEsc(it.short || it.name || '(未命名)') + '</div>'
         + (it.badge ? '<div style="color:#2563eb;font-size:11px;margin-top:2px">' + pmEsc(it.badge) + '</div>' : '') + '</td>'
@@ -4989,13 +5076,14 @@ td.check-col { width: 34px; text-align: center; }
         + '<td>' + (it.price ? pmEsc(it.price) : '—') + '</td>'
         + '<td style="font-size:12px;color:#475569">' + acts + '</td>'
         + '<td><button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button> '
-        + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '下架' : '上架') + '</button> '
+        + '<button class="btn btn-ghost btn-sm gc-sw' + (it.enabled ? ' on' : '') + '" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button" title="一键上架 / 下架">' + (it.enabled ? '下架' : '上架') + '</button> '
         + '<button class="btn btn-ghost btn-sm" data-act="up" data-id="' + pmEsc(it.id) + '" type="button">上移</button> '
         + '<button class="btn btn-ghost btn-sm" data-act="down" data-id="' + pmEsc(it.id) + '" type="button">下移</button> '
         + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button></td>'
         + '</tr>');
     });
     tb.innerHTML = rows.join('');
+    gcDecoOfflineRows(tb);
     pmShow('prdEmpty', !rows.length);
   }
   function prdFind(id) {
@@ -5082,7 +5170,13 @@ td.check-col { width: 34px; text-align: center; }
         if (act === 'edit') { if (item) prdOpenEditor(item); return; }
         if (act === 'up') { pmMove(PRD_STATE.items, id, -1, '/api/products', prdLoad, 'prdStatus'); return; }
         if (act === 'down') { pmMove(PRD_STATE.items, id, 1, '/api/products', prdLoad, 'prdStatus'); return; }
-        if (act === 'toggle') { prdPost({ action: 'toggle', id: id }, '已更新上架状态'); return; }
+        if (act === 'toggle') {
+          var willOff = !!(item && item.enabled);
+          var nm = (item && (item.short || item.name)) || id;
+          if (willOff && !window.confirm('下架「' + nm + '」后，指向该商品的券码、横幅、广告将全部禁用并提示「' + GC_OFFLINE_HINT + '」，确定下架？')) return;
+          prdPost({ action: 'toggle', id: id, enabled: !willOff }, willOff ? '已下架，关联内容已联动禁用' : '已上架，关联内容恢复可用');
+          return;
+        }
         if (act === 'del') {
           if (!window.confirm('确定删除商品「' + ((item && (item.short || item.name)) || id) + '」？')) return;
           prdPost({ action: 'delete', id: id }, '已删除');
@@ -5141,11 +5235,15 @@ td.check-col { width: 34px; text-align: center; }
     var arr = Array.isArray(list) ? list : [];
     if (!arr.length) return '<span style="color:#0f766e;font-weight:600">通用</span>';
     return arr.map(function (k) {
+      if (prdIsOff(k)) {
+        return '<span class="gc-pill off" title="' + GC_OFFLINE_HINT + '" style="margin-right:4px">' + cpEsc(k) + '·已下架</span>';
+      }
       return '<span style="display:inline-block;padding:1px 7px;margin-right:4px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:11px;font-weight:600">' + cpEsc(k) + '</span>';
     }).join('');
   }
 
   function cpRender(rows) {
+    CP_LAST_ROWS = Array.isArray(rows) ? rows.slice() : [];
     var tb = $('cpTbody');
     var empty = $('cpEmpty');
     if (!tb) return;
@@ -5183,6 +5281,7 @@ td.check-col { width: 34px; text-align: center; }
   }
 
   function loadCoupons() {
+    loadPrdStatus();
     cpBind();
     var url = '/api/coupons?action=list&limit=500';
     var st = $('cpStatusSel') ? String($('cpStatusSel').value || 'all') : 'all';
@@ -5233,15 +5332,18 @@ td.check-col { width: 34px; text-align: center; }
   }
 
   function cpRenderProjects(list) {
+    CP_PROJECTS = Array.isArray(list) ? list.slice() : [];
     var box = $('cpProjects');
     if (!box) return;
-    if (!list.length) { box.innerHTML = '<span style="color:#94a3b8">暂无项目</span>'; return; }
+    if (!CP_PROJECTS.length) { box.innerHTML = '<span style="color:#94a3b8">暂无项目</span>'; return; }
     var picked = cpPickedProjects();
-    box.innerHTML = list.map(function (p) {
-      var on = picked.indexOf(p.key) >= 0 ? ' checked' : '';
-      return '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">' +
-        '<input type="checkbox" value="' + cpEsc(p.key) + '"' + on + '>' +
-        '<span>' + cpEsc(p.short || p.title || p.key) + '</span></label>';
+    box.innerHTML = CP_PROJECTS.map(function (p) {
+      var off = prdIsOff(p.key);
+      var on = (!off && picked.indexOf(p.key) >= 0) ? ' checked' : '';
+      return '<label class="gc-proj' + (off ? ' off' : '') + '" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"' +
+        (off ? ' title="' + GC_OFFLINE_HINT + '"' : '') + '>' +
+        '<input type="checkbox" value="' + cpEsc(p.key) + '"' + on + (off ? ' disabled' : '') + '>' +
+        '<span>' + cpEsc(p.short || p.title || p.key) + (off ? '（已下架）' : '') + '</span></label>';
     }).join('');
   }
 
@@ -5256,6 +5358,11 @@ td.check-col { width: 34px; text-align: center; }
       expDays: $('cpExpDays') ? Number($('cpExpDays').value || 0) : 0,
       projectKeys: cpPickedProjects()
     };
+    var cpOffPicked = (body.projectKeys || []).filter(function (k) { return prdIsOff(k); });
+    if (cpOffPicked.length) {
+      cpStatus(GC_OFFLINE_HINT + '：' + cpOffPicked.map(function (k) { return prdLabelOf(k); }).join('、'), true);
+      return;
+    }
     if (!body.count || body.count < 1) { cpStatus('请填写生成数量', true); return; }
     var btn = $('cpGenBtn');
     if (btn) { btn.disabled = true; btn.textContent = '生成中…'; }
@@ -8013,6 +8120,71 @@ td.check-col { width: 34px; text-align: center; }
     if(e.target && e.target.id==='admMhRefresh') render();
   });
   setTimeout(render, 800);
+})();
+</script>
+
+<style id="gc-act-style">
+  .gc-actgrid{display:grid;gap:10px;margin:0 0 16px;max-width:820px}
+  .gc-actgrid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gc-actgrid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .gc-actgrid>.btn{width:100%;height:38px;margin:0;display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;border-radius:10px;line-height:1;white-space:nowrap}
+  .gc-actgrid>.btn.span-all{grid-column:1/-1}
+  .gc-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid transparent;line-height:1.6}
+  .gc-pill.on{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+  .gc-pill.off{background:#f1f5f9;color:#64748b;border-color:#e2e8f0}
+  .gc-sw.on{color:#b45309;border-color:#fcd34d;background:#fffbeb}
+  tr.gc-row-off td{opacity:.72}
+  .gc-proj.off{opacity:.75}
+  .gc-proj.off span{color:#94a3b8;text-decoration:line-through}
+  .gc-proj.off input{cursor:not-allowed}
+  @media (max-width:680px){
+    .gc-actgrid.c3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+</style>
+<script id="gc-act-layout">
+(function () {
+  var CFG = [
+    { sec: 'page-goods',   cols: 2, ids: ['prdAddBtn', 'prdSeedBtn', 'prdRefreshBtn'], spanFirst: false, spanLast: true },
+    { sec: 'page-coupons', cols: 3, ids: ['cpGenBtn', 'cpExportBtn', 'cpSearchBtn', 'cpRefreshBtn', 'cpRevokeSelBtn', 'cpDeleteSelBtn'] },
+    { sec: 'page-banners', cols: 2, ids: ['bnAddBtn', 'bnSeedBtn', 'bnRefreshBtn', 'bnResetBtn'] },
+    { sec: 'page-ads',     cols: 2, ids: ['adAddBtn', 'adSeedBtn', 'adRefreshBtn', 'adResetBtn'] }
+  ];
+
+  function build(cfg) {
+    var sec = document.getElementById(cfg.sec);
+    if (!sec || sec.querySelector('.gc-actgrid')) return false;
+    var grid = document.createElement('div');
+    grid.className = 'gc-actgrid c' + cfg.cols;
+    var moved = 0;
+    cfg.ids.forEach(function (id, i) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      grid.appendChild(btn);
+      moved++;
+      if (cfg.spanFirst && i === 0) btn.classList.add('span-all');
+      if (cfg.spanLast && i === cfg.ids.length - 1 && cfg.ids.length % cfg.cols !== 0) btn.classList.add('span-all');
+    });
+    if (!moved) return false;
+    var host = sec.querySelector('.toolbar') || sec.firstElementChild;
+    if (host && host.parentNode) host.parentNode.insertBefore(grid, host.nextSibling);
+    else sec.insertBefore(grid, sec.firstChild);
+    Array.prototype.forEach.call(sec.querySelectorAll('.toolbar-actions'), function (el) {
+      if (!el.querySelector('button')) el.remove();
+    });
+    return true;
+  }
+
+  function apply() {
+    var done = 0;
+    CFG.forEach(function (cfg) { if (build(cfg)) done++; });
+    return done;
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+  // 兜底：若某些分区 DOM 后置渲染，再补一次
+  setTimeout(apply, 600);
+  window.gcApplyActLayout = apply;
 })();
 </script>
 </body>

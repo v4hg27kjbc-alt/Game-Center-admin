@@ -215,6 +215,15 @@ export async function onRequestPost(context) {
   let items = store.items && store.items.length ? store.items.slice() : [];
   const action = str(body.action, 16);
 
+  // KV 为空时先用内置商品播种，保证 toggle / delete / reorder 能命中已有商品
+  if (!items.length && action !== 'reset') {
+    BUILTIN_PRODUCTS.forEach(function (bp, bi) {
+      const seeded = normalize(bp, bi);
+      seeded.source = 'builtin';
+      items.push(seeded);
+    });
+  }
+
   if (action === 'seed') {
     const existing = {};
     items.forEach(function (it) { existing[it.id] = true; });

@@ -1324,6 +1324,18 @@ td.check-col { width: 34px; text-align: center; }
   body.theme-light .sidebar-brand .brand-badge { box-shadow: 0 5px 14px rgba(22, 74, 138, .26), inset 0 0 0 1px rgba(255, 255, 255, .5); }
 </style>
 
+<style id="pmStyle">
+  .pm-editor { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .pm-editor-title { font-weight:700; font-size:14px; color:#0f172a; margin-bottom:10px; }
+  .pm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px 16px; }
+  .pm-field { display:flex; flex-direction:column; gap:4px; font-size:12px; color:#475569; }
+  .pm-field > span { font-weight:600; color:#334155; }
+  .pm-field input, .pm-field select, .pm-field textarea { width:100%; box-sizing:border-box; }
+  .pm-field.pm-inline { flex-direction:row; align-items:center; gap:6px; color:#334155; }
+  .pm-field.pm-wide { margin-top:10px; }
+  .pm-actions { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .pm-hint { font-size:12px; color:#94a3b8; }
+</style>
 <style id="admLayoutV36">
 /* ===== v3.6 后台自适应布局 + 控件颜色统一 ===== */
 :root { --adm-side: 208px; --adm-pad: clamp(14px, 1.6vw, 24px); }
@@ -1434,6 +1446,9 @@ td.check-col { width: 34px; text-align: center; }
       <a href="#" class="nav-item nav-primary-item" data-page="coupons" data-role="owner,admin">券码管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="billing" data-role="owner,admin">收费管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="maint" data-role="owner,admin">维护控制</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="banners" data-role="owner,admin">横幅管理</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="ads" data-role="owner,admin">广告管理</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="goods" data-role="owner,admin">商品管理</a>
       <button type="button" class="nav-divider nav-more-toggle" id="navMoreToggle" aria-expanded="true" aria-controls="navMoreGroup" title="展开 / 收起更多功能">
         <span>更多</span>
         <svg class="nav-more-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -2087,13 +2102,167 @@ td.check-col { width: 34px; text-align: center; }
             <thead>
               <tr>
                 <th style="width:34px"><input type="checkbox" id="cpCheckAll"></th>
-                <th>券码</th><th>状态</th><th>类型</th><th>面值</th><th>备注</th>
+                <th>券码</th><th>状态</th><th>类型</th><th>面值</th><th>备注</th><th>关联项目</th>
                 <th>创建时间</th><th>过期时间</th><th>使用者</th><th>使用时间</th><th>操作</th>
               </tr>
             </thead>
             <tbody id="cpTbody"></tbody>
           </table>
           <p id="cpEmpty" class="empty hidden">暂无券码</p>
+        </div>
+      </section>
+
+      <!-- 横幅管理 -->
+      <section id="page-banners" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">横幅管理</div>
+            <p class="sub-note">统一管理主站全部横幅（首页主横幅 / 顶部通知条 / 新上架条 / 底部常驻），支持新增、编辑、启停、排序、删除，并记录来源（内置 / 后台配置）。数据与主站 <code>/api/banners</code> 共用同一份 KV（NEWS_KV → site:banners:v1），此处保存后主站刷新即生效；KV 为空时列表展示主站内置兜底横幅，点「导入内置横幅」即可接管编辑。</p>
+          </div>
+        </div>
+        <div id="bnStatus" class="list-status"></div>
+
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            <button class="btn btn-primary" id="bnAddBtn" type="button">新增横幅</button>
+            <button class="btn btn-ghost" id="bnSeedBtn" type="button">导入内置横幅</button>
+            <button class="btn btn-ghost" id="bnRefreshBtn" type="button">刷新</button>
+            <button class="btn btn-ghost" id="bnResetBtn" type="button">恢复主站内置</button>
+          </div>
+
+          <div id="bnEditor" class="pm-editor hidden">
+            <div class="pm-editor-title" id="bnEditorTitle">新增横幅</div>
+            <div class="pm-grid">
+              <label class="pm-field"><span>主标题</span><input id="bnTitle" class="cp-soft" maxlength="120" placeholder="如 新上架 · 空客 A320 系列综合研究报告"></label>
+              <label class="pm-field"><span>跳转链接</span><input id="bnHref" class="cp-soft" maxlength="500" placeholder="站内 /pay/a320.html 或 https:// 开头"></label>
+              <label class="pm-field"><span>展示位置</span><select id="bnPosition" class="cp-soft"><option value="hero">首页主横幅</option><option value="top">顶部通知条</option><option value="launch">新上架条</option><option value="bottom">底部常驻</option></select></label>
+              <label class="pm-field"><span>展示形式</span><select id="bnForm" class="cp-soft"><option value="strip">细条</option><option value="card">卡片</option><option value="chip">胶囊按钮</option></select></label>
+              <label class="pm-field"><span>排序（越小越前）</span><input id="bnOrder" class="cp-soft" type="number" value="100"></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="bnEnabled" checked><span>启用</span></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="bnClosable" checked><span>允许用户关闭</span></label>
+            </div>
+            <label class="pm-field pm-wide"><span>副文案</span><textarea id="bnSub" class="cp-soft" rows="2" maxlength="300" placeholder="如 约 3.5 万字，¥5 一次购买长期可读"></textarea></label>
+            <div class="pm-actions">
+              <button class="btn btn-primary" id="bnSaveBtn" type="button">保存</button>
+              <button class="btn btn-ghost" id="bnCancelBtn" type="button">取消</button>
+              <span id="bnEditHint" class="pm-hint"></span>
+            </div>
+          </div>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:56px">排序</th><th style="width:64px">状态</th><th style="width:96px">位置</th><th style="width:88px">形式</th>
+                <th>横幅内容</th><th style="width:180px">跳转链接</th><th style="width:76px">来源</th><th style="width:230px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="bnTbody"></tbody>
+          </table>
+          <p id="bnEmpty" class="empty hidden">暂无横幅</p>
+        </div>
+      </section>
+
+      <!-- 广告管理 -->
+      <section id="page-ads" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">广告管理</div>
+            <p class="sub-note">自定义添加广告：选择展示位置与形式，填写文案 / 图片 / 链接。数据与主站 <code>/api/ads</code> 共用同一份 KV（NEWS_KV → site:ads:v1），主站顶栏横排按钮即「位置 = 顶部横排 + 形式 = 按钮」的条目；此处保存后主站刷新即生效。</p>
+          </div>
+        </div>
+        <div id="adStatus" class="list-status"></div>
+
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            <button class="btn btn-primary" id="adAddBtn" type="button">新增广告</button>
+            <button class="btn btn-ghost" id="adSeedBtn" type="button">导入内置广告</button>
+            <button class="btn btn-ghost" id="adRefreshBtn" type="button">刷新</button>
+            <button class="btn btn-ghost" id="adResetBtn" type="button">恢复主站内置</button>
+          </div>
+
+          <div id="adEditor" class="pm-editor hidden">
+            <div class="pm-editor-title" id="adEditorTitle">新增广告</div>
+            <div class="pm-grid">
+              <label class="pm-field"><span>标题</span><input id="adTitle" class="cp-soft" maxlength="120" placeholder="如 A320 研读 ¥5"></label>
+              <label class="pm-field"><span>跳转链接</span><input id="adHref" class="cp-soft" maxlength="500" placeholder="站内 /pay/a320.html 或 https:// 开头"></label>
+              <label class="pm-field"><span>展示位置</span><select id="adPosition" class="cp-soft"><option value="top">顶部横排</option><option value="side">侧栏</option><option value="bottom">页脚上方</option><option value="float">悬浮</option></select></label>
+              <label class="pm-field"><span>展示形式</span><select id="adForm" class="cp-soft"><option value="button">按钮横排</option><option value="card">图文卡片</option><option value="text">纯文字链接</option><option value="image">图片横幅</option></select></label>
+              <label class="pm-field"><span>角标</span><input id="adBadge" class="cp-soft" maxlength="24" placeholder="如 ¥5 / 新上架，可留空"></label>
+              <label class="pm-field"><span>排序（越小越前）</span><input id="adOrder" class="cp-soft" type="number" value="100"></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="adEnabled" checked><span>启用</span></label>
+            </div>
+            <label class="pm-field pm-wide"><span>副文案</span><textarea id="adSub" class="cp-soft" rows="2" maxlength="300" placeholder="如 空客 A320 系列综合研究报告"></textarea></label>
+            <label class="pm-field pm-wide"><span>图片地址（形式为「图片横幅 / 图文卡片」时生效）</span><input id="adImage" class="cp-soft" maxlength="500" placeholder="粘贴主站图片地址，如 /img/a320.png 或 https:// 开头"></label>
+            <div class="pm-actions">
+              <button class="btn btn-primary" id="adSaveBtn" type="button">保存</button>
+              <button class="btn btn-ghost" id="adCancelBtn" type="button">取消</button>
+              <span id="adEditHint" class="pm-hint"></span>
+            </div>
+          </div>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:56px">排序</th><th style="width:64px">状态</th><th style="width:88px">位置</th><th style="width:96px">形式</th>
+                <th>广告内容</th><th style="width:170px">跳转链接</th><th style="width:64px">角标</th><th style="width:76px">来源</th><th style="width:230px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="adTbody"></tbody>
+          </table>
+          <p id="adEmpty" class="empty hidden">暂无广告</p>
+        </div>
+      </section>
+
+      <!-- 商品管理 -->
+      <section id="page-goods" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">商品管理</div>
+            <p class="sub-note">管理已上架商品（研读报告）的上架简介与操作按钮：简介文案、按钮名称 / 链接 / 样式均可随时修改。数据存 KV（NEWS_KV → site:products:v1），并通过 <code>/api/products</code> 对外提供只读接口，主站弹窗与商品卡片可直接读取。项目 key 一经上线不要修改（券码记录中持久化保存了 key）。</p>
+          </div>
+        </div>
+        <div id="prdStatus" class="list-status"></div>
+
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            <button class="btn btn-primary" id="prdAddBtn" type="button">新增商品</button>
+            <button class="btn btn-ghost" id="prdSeedBtn" type="button">导入内置商品</button>
+            <button class="btn btn-ghost" id="prdRefreshBtn" type="button">刷新</button>
+          </div>
+
+          <div id="prdEditor" class="pm-editor hidden">
+            <div class="pm-editor-title" id="prdEditorTitle">编辑商品</div>
+            <div class="pm-grid">
+              <label class="pm-field"><span>项目 key</span><input id="prdId" class="cp-soft" maxlength="64" placeholder="a320 / b737 / c919"></label>
+              <label class="pm-field"><span>商品名称</span><input id="prdName" class="cp-soft" maxlength="120"></label>
+              <label class="pm-field"><span>简称</span><input id="prdShort" class="cp-soft" maxlength="60"></label>
+              <label class="pm-field"><span>价格文案</span><input id="prdPrice" class="cp-soft" maxlength="24" placeholder="如 ¥5 / 免费"></label>
+              <label class="pm-field"><span>角标</span><input id="prdBadge" class="cp-soft" maxlength="24" placeholder="如 新上架 / 热销"></label>
+              <label class="pm-field"><span>排序（越小越前）</span><input id="prdOrder" class="cp-soft" type="number" value="100"></label>
+              <label class="pm-field"><span>阅读链接</span><input id="prdReadHref" class="cp-soft" maxlength="500" placeholder="/read/a320.html"></label>
+              <label class="pm-field"><span>付款链接</span><input id="prdPayHref" class="cp-soft" maxlength="500" placeholder="/pay/a320.html，免费商品可留空"></label>
+              <label class="pm-field pm-inline"><input type="checkbox" id="prdEnabled" checked><span>启用</span></label>
+            </div>
+            <label class="pm-field pm-wide"><span>上架简介（用户端弹窗 / 卡片展示）</span><textarea id="prdIntro" class="cp-soft" rows="4" maxlength="600"></textarea></label>
+            <label class="pm-field pm-wide"><span>操作按钮（每行一个，格式：按钮文字 | 跳转链接 | 样式 primary/ghost/link）</span><textarea id="prdActions" class="cp-soft" rows="3" placeholder="立即阅读 | /read/a320.html | primary"></textarea></label>
+            <div class="pm-actions">
+              <button class="btn btn-primary" id="prdSaveBtn" type="button">保存</button>
+              <button class="btn btn-ghost" id="prdCancelBtn" type="button">取消</button>
+              <span id="prdEditHint" class="pm-hint"></span>
+            </div>
+          </div>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:56px">排序</th><th style="width:64px">状态</th><th style="width:72px">项目 key</th>
+                <th style="width:200px">商品名称</th><th>上架简介</th><th style="width:70px">价格</th>
+                <th style="width:150px">操作按钮</th><th style="width:230px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="prdTbody"></tbody>
+          </table>
+          <p id="prdEmpty" class="empty hidden">暂无商品</p>
         </div>
       </section>
 
@@ -2761,7 +2930,7 @@ td.check-col { width: 34px; text-align: center; }
   function switchPage(name) {
     // 敏感面板前置身份验证（登录密码）
     if (typeof requireGate === 'function' && !requireGate(name)) return;
-    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
+    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'goods', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
     for (var i = 0; i < pages.length; i++) {
       var pg = $('page-' + pages[i]);
       if (pg) pg.classList.toggle('hidden', pages[i] !== name);
@@ -2770,7 +2939,7 @@ td.check-col { width: 34px; text-align: center; }
     for (var j = 0; j < navs.length; j++) {
       navs[j].classList.toggle('active', navs[j].getAttribute('data-page') === name);
     }
-    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
+    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', goods: '商品管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
     $('pageTitle').textContent = titles[name] || '';
     if (name === 'dashboard') { loadStats(); renderTrend(); renderRecent(); renderNotes(); refreshLivePanels(); }
     if (name === 'sms') renderSmsPage();
@@ -2782,6 +2951,9 @@ td.check-col { width: 34px; text-align: center; }
     if (name === 'billing') loadBilling();
     if (name === 'usercontrol') { switchPage('dashboard'); return; } // 服务台已下架，旧链接兜底回看板
     if (name === 'maint') renderMaintPage();
+    if (name === 'banners') renderBannerPage();
+    if (name === 'ads') renderAdPage();
+    if (name === 'goods') renderGoodsPage();
     if (name === 'feedbacks') loadFeedbacks();
     if (name === 'recommendations') loadRecommendations(false);
     if (name === 'ops') loadOpsTopics();
@@ -4445,6 +4617,481 @@ td.check-col { width: 34px; text-align: center; }
     return out;
   }
 
+  // ===== 横幅 / 广告 / 商品 管理（共用主站 KV：site:banners:v1 / site:ads:v1 / site:products:v1） =====
+  function pmEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function pmSetStatus(id, msg, isErr) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = msg || '';
+    el.style.color = isErr ? '#dc2626' : '#0f766e';
+  }
+  function pmShow(id, show) {
+    var el = $(id);
+    if (!el) return;
+    if (show) el.classList.remove('hidden'); else el.classList.add('hidden');
+  }
+  function pmVal(id) { var el = $(id); return el ? String(el.value == null ? '' : el.value).trim() : ''; }
+  function pmNum(id, dflt) { var v = Number(pmVal(id)); return isFinite(v) ? v : dflt; }
+  function pmChecked(id) { var el = $(id); return !!(el && el.checked); }
+  function pmSetVal(id, v) { var el = $(id); if (el) el.value = (v == null ? '' : v); }
+  function pmSetChecked(id, v) { var el = $(id); if (el) el.checked = !!v; }
+  function pmMove(items, id, dir, path, reload, statusId) {
+    var ids = [];
+    for (var i = 0; i < items.length; i++) ids.push(items[i].id);
+    var idx = ids.indexOf(id);
+    var j = idx + dir;
+    if (idx < 0 || j < 0 || j >= ids.length) return;
+    var t = ids[idx]; ids[idx] = ids[j]; ids[j] = t;
+    recRequest(path, { method: 'POST', body: { action: 'reorder', ids: ids } })
+      .then(function () { reload(); })
+      .catch(function (e) { pmSetStatus(statusId || 'bnStatus', '排序失败：' + e.message, true); });
+  }
+
+  // ---------- 横幅管理 ----------
+  var BN_STATE = { items: [], source: '', bound: false };
+
+  function bnPosLabel(v) {
+    return ({ hero: '首页主横幅', top: '顶部通知条', launch: '新上架条', bottom: '底部常驻' })[v] || v;
+  }
+  function bnFormLabel(v) {
+    return ({ strip: '细条', card: '卡片', chip: '胶囊按钮' })[v] || v;
+  }
+  function bnLoad() {
+    pmSetStatus('bnStatus', '加载中…');
+    recRequest('/api/banners?all=1').then(function (d) {
+      BN_STATE.items = (d && d.items) || [];
+      BN_STATE.source = (d && d.source) || '';
+      bnRender();
+      var extra = '';
+      if (d && d.kvAvailable === false) extra = '；注意：服务端未绑定 NEWS_KV，保存会失败';
+      pmSetStatus('bnStatus', '共 ' + BN_STATE.items.length + ' 条横幅，当前数据源：'
+        + (BN_STATE.source === 'kv' ? 'KV 已接管（可自由编辑）' : '主站内置兜底（点「导入内置横幅」后可编辑并保存）') + extra);
+    }).catch(function (e) { pmSetStatus('bnStatus', '加载失败：' + e.message, true); });
+  }
+  function bnRender() {
+    var tb = $('bnTbody');
+    if (!tb) return;
+    var rows = [];
+    BN_STATE.items.forEach(function (it) {
+      rows.push('<tr>'
+        + '<td>' + pmEsc(it.order) + '</td>'
+        + '<td>' + (it.enabled ? '<span style="color:#0f766e">启用</span>' : '<span style="color:#94a3b8">停用</span>') + '</td>'
+        + '<td>' + pmEsc(bnPosLabel(it.position)) + '</td>'
+        + '<td>' + pmEsc(bnFormLabel(it.form)) + '</td>'
+        + '<td><div style="font-weight:600;color:#0f172a;font-size:13px">' + pmEsc(it.title || '(无标题)') + '</div>'
+        + (it.sub ? '<div style="color:#64748b;font-size:12px;margin-top:2px">' + pmEsc(it.sub) + '</div>' : '') + '</td>'
+        + '<td style="font-size:12px;color:#475569;word-break:break-all">' + (it.href ? pmEsc(it.href) : '—') + '</td>'
+        + '<td>' + (it.source === 'builtin' ? '内置' : '后台') + '</td>'
+        + '<td><button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '停用' : '启用') + '</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="up" data-id="' + pmEsc(it.id) + '" type="button">上移</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="down" data-id="' + pmEsc(it.id) + '" type="button">下移</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button></td>'
+        + '</tr>');
+    });
+    tb.innerHTML = rows.join('');
+    pmShow('bnEmpty', !rows.length);
+  }
+  function bnFind(id) {
+    for (var i = 0; i < BN_STATE.items.length; i++) {
+      if (BN_STATE.items[i].id === id) return BN_STATE.items[i];
+    }
+    return null;
+  }
+  function bnOpenEditor(it) {
+    var editing = it || null;
+    pmSetVal('bnTitle', editing ? editing.title : '');
+    pmSetVal('bnSub', editing ? editing.sub : '');
+    pmSetVal('bnHref', editing ? editing.href : '');
+    pmSetVal('bnPosition', editing ? editing.position : 'top');
+    pmSetVal('bnForm', editing ? editing.form : 'strip');
+    pmSetVal('bnOrder', editing ? editing.order : (BN_STATE.items.length ? (Number(BN_STATE.items[BN_STATE.items.length - 1].order) || 0) + 10 : 10));
+    pmSetChecked('bnEnabled', editing ? editing.enabled : true);
+    pmSetChecked('bnClosable', editing ? editing.closable : true);
+    $('bnEditorTitle').textContent = editing ? ('编辑横幅 · ' + editing.id) : '新增横幅';
+    $('bnEditHint').textContent = editing ? ('来源：' + (editing.source === 'builtin' ? '主站内置' : '后台配置') + '；保存后覆盖同 id 条目') : '新增条目 id 自动生成，来源记为后台配置';
+    pmShow('bnEditor', true);
+    var first = $('bnTitle');
+    if (first) first.focus();
+  }
+  function bnSave() {
+    var title = pmVal('bnTitle');
+    if (!title) { pmSetStatus('bnStatus', '请填写横幅主标题', true); return; }
+    var hint = $('bnEditHint') ? String($('bnEditHint').textContent || '') : '';
+    var m = hint.match(/编辑横幅 · (\S+)/);
+    var item = {
+      title: title,
+      sub: pmVal('bnSub'),
+      href: pmVal('bnHref'),
+      position: pmVal('bnPosition') || 'top',
+      form: pmVal('bnForm') || 'strip',
+      order: pmNum('bnOrder', 100),
+      enabled: pmChecked('bnEnabled'),
+      closable: pmChecked('bnClosable'),
+      source: 'admin'
+    };
+    if (m) item.id = m[1];
+    pmSetStatus('bnStatus', '保存中…');
+    recRequest('/api/banners', { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
+      pmShow('bnEditor', false);
+      pmSetStatus('bnStatus', '已保存，主站刷新即生效');
+      bnLoad();
+    }).catch(function (e) { pmSetStatus('bnStatus', '保存失败：' + e.message, true); });
+  }
+  function bnBind() {
+    if (BN_STATE.bound) return;
+    BN_STATE.bound = true;
+    if ($('bnAddBtn')) $('bnAddBtn').addEventListener('click', function () { bnOpenEditor(null); });
+    if ($('bnCancelBtn')) $('bnCancelBtn').addEventListener('click', function () { pmShow('bnEditor', false); });
+    if ($('bnSaveBtn')) $('bnSaveBtn').addEventListener('click', bnSave);
+    if ($('bnRefreshBtn')) $('bnRefreshBtn').addEventListener('click', bnLoad);
+    if ($('bnSeedBtn')) $('bnSeedBtn').addEventListener('click', function () {
+      pmSetStatus('bnStatus', '导入中…');
+      recRequest('/api/banners', { method: 'POST', body: { action: 'seed' } }).then(function () {
+        pmSetStatus('bnStatus', '内置横幅已导入，可在列表里编辑保存');
+        bnLoad();
+      }).catch(function (e) { pmSetStatus('bnStatus', '导入失败：' + e.message, true); });
+    });
+    if ($('bnResetBtn')) $('bnResetBtn').addEventListener('click', function () {
+      if (!window.confirm('将清空后台保存的全部横幅，恢复为主站内置兜底横幅，确定继续？')) return;
+      pmSetStatus('bnStatus', '恢复中…');
+      recRequest('/api/banners', { method: 'POST', body: { action: 'reset' } }).then(function () {
+        pmSetStatus('bnStatus', '已恢复为主站内置横幅');
+        bnLoad();
+      }).catch(function (e) { pmSetStatus('bnStatus', '恢复失败：' + e.message, true); });
+    });
+    if ($('bnTbody')) {
+      $('bnTbody').addEventListener('click', function (e) {
+        var t = e.target;
+        var btn = (t && t.closest) ? t.closest('button[data-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-act') || '';
+        var id = btn.getAttribute('data-id') || '';
+        var item = bnFind(id);
+        if (act === 'edit') { if (item) bnOpenEditor(item); return; }
+        if (act === 'up') { pmMove(BN_STATE.items, id, -1, '/api/banners', bnLoad, 'bnStatus'); return; }
+        if (act === 'down') { pmMove(BN_STATE.items, id, 1, '/api/banners', bnLoad, 'bnStatus'); return; }
+        if (act === 'toggle') { bnPost({ action: 'toggle', id: id }, '已更新启用状态'); return; }
+        if (act === 'del') {
+          if (!window.confirm('确定删除横幅「' + ((item && item.title) || id) + '」？删除后主站不再展示。')) return;
+          bnPost({ action: 'delete', id: id }, '已删除');
+        }
+      });
+    }
+  }
+  function bnPost(body, okMsg) {
+    pmSetStatus('bnStatus', '处理中…');
+    recRequest('/api/banners', { method: 'POST', body: body }).then(function () {
+      pmSetStatus('bnStatus', okMsg || '操作完成，主站刷新即生效');
+      bnLoad();
+    }).catch(function (e) { pmSetStatus('bnStatus', '操作失败：' + e.message, true); });
+  }
+  function renderBannerPage() { bnBind(); bnLoad(); }
+
+  // ---------- 广告管理 ----------
+  var AD_STATE = { items: [], source: '', bound: false };
+
+  function adPosLabel(v) {
+    return ({ top: '顶部横排', side: '侧栏', bottom: '页脚上方', float: '悬浮' })[v] || v;
+  }
+  function adFormLabel(v) {
+    return ({ button: '按钮横排', card: '图文卡片', text: '纯文字链接', image: '图片横幅' })[v] || v;
+  }
+  function adLoad() {
+    pmSetStatus('adStatus', '加载中…');
+    recRequest('/api/ads?all=1').then(function (d) {
+      AD_STATE.items = (d && d.items) || [];
+      AD_STATE.source = (d && d.source) || '';
+      adRender();
+      var extra = '';
+      if (d && d.kvAvailable === false) extra = '；注意：服务端未绑定 NEWS_KV，保存会失败';
+      pmSetStatus('adStatus', '共 ' + AD_STATE.items.length + ' 条广告，当前数据源：'
+        + (AD_STATE.source === 'kv' ? 'KV 已接管（可自由编辑）' : '主站内置兜底（点「导入内置广告」后可编辑并保存）') + extra);
+    }).catch(function (e) { pmSetStatus('adStatus', '加载失败：' + e.message, true); });
+  }
+  function adRender() {
+    var tb = $('adTbody');
+    if (!tb) return;
+    var rows = [];
+    AD_STATE.items.forEach(function (it) {
+      rows.push('<tr>'
+        + '<td>' + pmEsc(it.order) + '</td>'
+        + '<td>' + (it.enabled ? '<span style="color:#0f766e">启用</span>' : '<span style="color:#94a3b8">停用</span>') + '</td>'
+        + '<td>' + pmEsc(adPosLabel(it.position)) + '</td>'
+        + '<td>' + pmEsc(adFormLabel(it.form)) + '</td>'
+        + '<td><div style="font-weight:600;color:#0f172a;font-size:13px">' + pmEsc(it.title || '(无标题)') + '</div>'
+        + (it.sub ? '<div style="color:#64748b;font-size:12px;margin-top:2px">' + pmEsc(it.sub) + '</div>' : '')
+        + (it.image ? '<div style="color:#2563eb;font-size:11px;margin-top:2px">图片：' + pmEsc(it.image) + '</div>' : '') + '</td>'
+        + '<td style="font-size:12px;color:#475569;word-break:break-all">' + (it.href ? pmEsc(it.href) : '—') + '</td>'
+        + '<td>' + (it.badge ? pmEsc(it.badge) : '—') + '</td>'
+        + '<td>' + (it.source === 'builtin' ? '内置' : '后台') + '</td>'
+        + '<td><button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '停用' : '启用') + '</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="up" data-id="' + pmEsc(it.id) + '" type="button">上移</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="down" data-id="' + pmEsc(it.id) + '" type="button">下移</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button></td>'
+        + '</tr>');
+    });
+    tb.innerHTML = rows.join('');
+    pmShow('adEmpty', !rows.length);
+  }
+  function adFind(id) {
+    for (var i = 0; i < AD_STATE.items.length; i++) {
+      if (AD_STATE.items[i].id === id) return AD_STATE.items[i];
+    }
+    return null;
+  }
+  function adOpenEditor(it) {
+    var editing = it || null;
+    pmSetVal('adTitle', editing ? editing.title : '');
+    pmSetVal('adSub', editing ? editing.sub : '');
+    pmSetVal('adHref', editing ? editing.href : '');
+    pmSetVal('adImage', editing ? editing.image : '');
+    pmSetVal('adPosition', editing ? editing.position : 'top');
+    pmSetVal('adForm', editing ? editing.form : 'button');
+    pmSetVal('adBadge', editing ? editing.badge : '');
+    pmSetVal('adOrder', editing ? editing.order : (AD_STATE.items.length ? (Number(AD_STATE.items[AD_STATE.items.length - 1].order) || 0) + 10 : 10));
+    pmSetChecked('adEnabled', editing ? editing.enabled : true);
+    $('adEditorTitle').textContent = editing ? ('编辑广告 · ' + editing.id) : '新增广告';
+    $('adEditHint').textContent = editing ? ('来源：' + (editing.source === 'builtin' ? '主站内置' : '后台配置') + '；保存后覆盖同 id 条目') : '新增条目 id 自动生成，来源记为后台配置';
+    pmShow('adEditor', true);
+    var first = $('adTitle');
+    if (first) first.focus();
+  }
+  function adSave() {
+    var title = pmVal('adTitle');
+    if (!title) { pmSetStatus('adStatus', '请填写广告标题', true); return; }
+    var hint = $('adEditHint') ? String($('adEditHint').textContent || '') : '';
+    var m = hint.match(/编辑广告 · (\S+)/);
+    var item = {
+      title: title,
+      sub: pmVal('adSub'),
+      href: pmVal('adHref'),
+      image: pmVal('adImage'),
+      position: pmVal('adPosition') || 'top',
+      form: pmVal('adForm') || 'button',
+      badge: pmVal('adBadge'),
+      order: pmNum('adOrder', 100),
+      enabled: pmChecked('adEnabled'),
+      source: 'admin'
+    };
+    if (m) item.id = m[1];
+    pmSetStatus('adStatus', '保存中…');
+    recRequest('/api/ads', { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
+      pmShow('adEditor', false);
+      pmSetStatus('adStatus', '已保存，主站刷新即生效');
+      adLoad();
+    }).catch(function (e) { pmSetStatus('adStatus', '保存失败：' + e.message, true); });
+  }
+  function adPost(body, okMsg) {
+    pmSetStatus('adStatus', '处理中…');
+    recRequest('/api/ads', { method: 'POST', body: body }).then(function () {
+      pmSetStatus('adStatus', okMsg || '操作完成，主站刷新即生效');
+      adLoad();
+    }).catch(function (e) { pmSetStatus('adStatus', '操作失败：' + e.message, true); });
+  }
+  function adBind() {
+    if (AD_STATE.bound) return;
+    AD_STATE.bound = true;
+    if ($('adAddBtn')) $('adAddBtn').addEventListener('click', function () { adOpenEditor(null); });
+    if ($('adCancelBtn')) $('adCancelBtn').addEventListener('click', function () { pmShow('adEditor', false); });
+    if ($('adSaveBtn')) $('adSaveBtn').addEventListener('click', adSave);
+    if ($('adRefreshBtn')) $('adRefreshBtn').addEventListener('click', adLoad);
+    if ($('adSeedBtn')) $('adSeedBtn').addEventListener('click', function () {
+      pmSetStatus('adStatus', '导入中…');
+      recRequest('/api/ads', { method: 'POST', body: { action: 'seed' } }).then(function () {
+        pmSetStatus('adStatus', '内置广告已导入，可在列表里编辑保存');
+        adLoad();
+      }).catch(function (e) { pmSetStatus('adStatus', '导入失败：' + e.message, true); });
+    });
+    if ($('adResetBtn')) $('adResetBtn').addEventListener('click', function () {
+      if (!window.confirm('将清空后台保存的全部广告，恢复为主站内置兜底广告，确定继续？')) return;
+      pmSetStatus('adStatus', '恢复中…');
+      recRequest('/api/ads', { method: 'POST', body: { action: 'reset' } }).then(function () {
+        pmSetStatus('adStatus', '已恢复为主站内置广告');
+        adLoad();
+      }).catch(function (e) { pmSetStatus('adStatus', '恢复失败：' + e.message, true); });
+    });
+    if ($('adTbody')) {
+      $('adTbody').addEventListener('click', function (e) {
+        var t = e.target;
+        var btn = (t && t.closest) ? t.closest('button[data-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-act') || '';
+        var id = btn.getAttribute('data-id') || '';
+        var item = adFind(id);
+        if (act === 'edit') { if (item) adOpenEditor(item); return; }
+        if (act === 'up') { pmMove(AD_STATE.items, id, -1, '/api/ads', adLoad, 'adStatus'); return; }
+        if (act === 'down') { pmMove(AD_STATE.items, id, 1, '/api/ads', adLoad, 'adStatus'); return; }
+        if (act === 'toggle') { adPost({ action: 'toggle', id: id }, '已更新启用状态'); return; }
+        if (act === 'del') {
+          if (!window.confirm('确定删除广告「' + ((item && item.title) || id) + '」？删除后主站不再展示。')) return;
+          adPost({ action: 'delete', id: id }, '已删除');
+        }
+      });
+    }
+  }
+  function renderAdPage() { adBind(); adLoad(); }
+
+  // ---------- 商品管理 ----------
+  var PRD_STATE = { items: [], source: '', bound: false };
+
+  function prdJoinActions(list) {
+    var out = [];
+    (list || []).forEach(function (a) {
+      out.push([a.label || '', a.href || '', a.style || 'ghost'].join(' | '));
+    });
+    return out.join('\n');
+  }
+  function prdParseActions(txt) {
+    var out = [];
+    String(txt || '').split('\n').forEach(function (ln) {
+      var s = String(ln || '').trim();
+      if (!s) return;
+      var parts = s.split('|');
+      var label = String(parts[0] || '').trim();
+      if (!label) return;
+      out.push({
+        label: label,
+        href: String(parts[1] || '').trim(),
+        style: String(parts[2] || 'ghost').trim() || 'ghost'
+      });
+    });
+    return out;
+  }
+  function prdLoad() {
+    pmSetStatus('prdStatus', '加载中…');
+    recRequest('/api/products?all=1').then(function (d) {
+      PRD_STATE.items = (d && d.items) || [];
+      PRD_STATE.source = (d && d.source) || '';
+      prdRender();
+      var extra = '';
+      if (d && d.kvAvailable === false) extra = '；注意：服务端未绑定 NEWS_KV，保存会失败';
+      pmSetStatus('prdStatus', '共 ' + PRD_STATE.items.length + ' 个商品，当前数据源：'
+        + (PRD_STATE.source === 'kv' ? 'KV 已接管（可自由编辑）' : '内置清单（点「导入内置商品」后可编辑并保存）') + extra);
+    }).catch(function (e) { pmSetStatus('prdStatus', '加载失败：' + e.message, true); });
+  }
+  function prdRender() {
+    var tb = $('prdTbody');
+    if (!tb) return;
+    var rows = [];
+    PRD_STATE.items.forEach(function (it) {
+      var acts = (it.actions || []).map(function (a) { return pmEsc(a.label); }).join(' / ') || '—';
+      rows.push('<tr>'
+        + '<td>' + pmEsc(it.order) + '</td>'
+        + '<td>' + (it.enabled ? '<span style="color:#0f766e">上架</span>' : '<span style="color:#94a3b8">下架</span>') + '</td>'
+        + '<td><code style="font-size:12px">' + pmEsc(it.id) + '</code></td>'
+        + '<td><div style="font-weight:600;color:#0f172a;font-size:13px">' + pmEsc(it.short || it.name || '(未命名)') + '</div>'
+        + (it.badge ? '<div style="color:#2563eb;font-size:11px;margin-top:2px">' + pmEsc(it.badge) + '</div>' : '') + '</td>'
+        + '<td style="font-size:12px;color:#475569;line-height:1.6">' + (it.intro ? pmEsc(it.intro) : '<span style="color:#cbd5e1">（未填写简介）</span>') + '</td>'
+        + '<td>' + (it.price ? pmEsc(it.price) : '—') + '</td>'
+        + '<td style="font-size:12px;color:#475569">' + acts + '</td>'
+        + '<td><button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '下架' : '上架') + '</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="up" data-id="' + pmEsc(it.id) + '" type="button">上移</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="down" data-id="' + pmEsc(it.id) + '" type="button">下移</button> '
+        + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button></td>'
+        + '</tr>');
+    });
+    tb.innerHTML = rows.join('');
+    pmShow('prdEmpty', !rows.length);
+  }
+  function prdFind(id) {
+    for (var i = 0; i < PRD_STATE.items.length; i++) {
+      if (PRD_STATE.items[i].id === id) return PRD_STATE.items[i];
+    }
+    return null;
+  }
+  function prdOpenEditor(it) {
+    var editing = it || null;
+    pmSetVal('prdId', editing ? editing.id : '');
+    pmSetVal('prdName', editing ? editing.name : '');
+    pmSetVal('prdShort', editing ? editing.short : '');
+    pmSetVal('prdIntro', editing ? editing.intro : '');
+    pmSetVal('prdPrice', editing ? editing.price : '');
+    pmSetVal('prdBadge', editing ? editing.badge : '');
+    pmSetVal('prdReadHref', editing ? editing.readHref : '');
+    pmSetVal('prdPayHref', editing ? editing.payHref : '');
+    pmSetVal('prdActions', editing ? prdJoinActions(editing.actions) : '立即阅读 | /read/a320.html | primary\n¥5 购买解锁 | /pay/a320.html | ghost');
+    pmSetVal('prdOrder', editing ? editing.order : (PRD_STATE.items.length ? (Number(PRD_STATE.items[PRD_STATE.items.length - 1].order) || 0) + 10 : 10));
+    pmSetChecked('prdEnabled', editing ? editing.enabled : true);
+    $('prdEditorTitle').textContent = editing ? ('编辑商品 · ' + editing.id) : '新增商品';
+    $('prdId').readOnly = !!editing;
+    $('prdEditHint').textContent = editing ? '项目 key 已锁定（券码记录引用该 key，勿修改）' : '项目 key 建议使用英文小写，如 a320';
+    pmShow('prdEditor', true);
+    var first = $('prdName');
+    if (first) first.focus();
+  }
+  function prdSave() {
+    var id = pmVal('prdId').toLowerCase();
+    var name = pmVal('prdName');
+    if (!id) { pmSetStatus('prdStatus', '请填写项目 key', true); return; }
+    if (!name) { pmSetStatus('prdStatus', '请填写商品名称', true); return; }
+    var item = {
+      id: id,
+      name: name,
+      short: pmVal('prdShort'),
+      intro: pmVal('prdIntro'),
+      price: pmVal('prdPrice'),
+      badge: pmVal('prdBadge'),
+      readHref: pmVal('prdReadHref'),
+      payHref: pmVal('prdPayHref'),
+      actions: prdParseActions(pmVal('prdActions')),
+      order: pmNum('prdOrder', 100),
+      enabled: pmChecked('prdEnabled'),
+      source: 'admin'
+    };
+    pmSetStatus('prdStatus', '保存中…');
+    recRequest('/api/products', { method: 'POST', body: { action: 'upsert', item: item } }).then(function () {
+      pmShow('prdEditor', false);
+      pmSetStatus('prdStatus', '已保存');
+      prdLoad();
+    }).catch(function (e) { pmSetStatus('prdStatus', '保存失败：' + e.message, true); });
+  }
+  function prdPost(body, okMsg) {
+    pmSetStatus('prdStatus', '处理中…');
+    recRequest('/api/products', { method: 'POST', body: body }).then(function () {
+      pmSetStatus('prdStatus', okMsg || '操作完成');
+      prdLoad();
+    }).catch(function (e) { pmSetStatus('prdStatus', '操作失败：' + e.message, true); });
+  }
+  function prdBind() {
+    if (PRD_STATE.bound) return;
+    PRD_STATE.bound = true;
+    if ($('prdAddBtn')) $('prdAddBtn').addEventListener('click', function () { prdOpenEditor(null); });
+    if ($('prdCancelBtn')) $('prdCancelBtn').addEventListener('click', function () { pmShow('prdEditor', false); });
+    if ($('prdSaveBtn')) $('prdSaveBtn').addEventListener('click', prdSave);
+    if ($('prdRefreshBtn')) $('prdRefreshBtn').addEventListener('click', prdLoad);
+    if ($('prdSeedBtn')) $('prdSeedBtn').addEventListener('click', function () {
+      pmSetStatus('prdStatus', '导入中…');
+      recRequest('/api/products', { method: 'POST', body: { action: 'seed' } }).then(function () {
+        pmSetStatus('prdStatus', '内置商品已导入，可在列表里编辑保存');
+        prdLoad();
+      }).catch(function (e) { pmSetStatus('prdStatus', '导入失败：' + e.message, true); });
+    });
+    if ($('prdTbody')) {
+      $('prdTbody').addEventListener('click', function (e) {
+        var t = e.target;
+        var btn = (t && t.closest) ? t.closest('button[data-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-act') || '';
+        var id = btn.getAttribute('data-id') || '';
+        var item = prdFind(id);
+        if (act === 'edit') { if (item) prdOpenEditor(item); return; }
+        if (act === 'up') { pmMove(PRD_STATE.items, id, -1, '/api/products', prdLoad, 'prdStatus'); return; }
+        if (act === 'down') { pmMove(PRD_STATE.items, id, 1, '/api/products', prdLoad, 'prdStatus'); return; }
+        if (act === 'toggle') { prdPost({ action: 'toggle', id: id }, '已更新上架状态'); return; }
+        if (act === 'del') {
+          if (!window.confirm('确定删除商品「' + ((item && (item.short || item.name)) || id) + '」？')) return;
+          prdPost({ action: 'delete', id: id }, '已删除');
+        }
+      });
+    }
+  }
+  function renderGoodsPage() { prdBind(); prdLoad(); }
+
   function cpBind() {
     if (CP_STATE.bound) return;
     CP_STATE.bound = true;
@@ -4489,6 +5136,15 @@ td.check-col { width: 34px; text-align: center; }
     }
   }
 
+  /** 券码关联项目标签：空 = 通用券（不限项目） */
+  function cpProjectTag(list) {
+    var arr = Array.isArray(list) ? list : [];
+    if (!arr.length) return '<span style="color:#0f766e;font-weight:600">通用</span>';
+    return arr.map(function (k) {
+      return '<span style="display:inline-block;padding:1px 7px;margin-right:4px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:11px;font-weight:600">' + cpEsc(k) + '</span>';
+    }).join('');
+  }
+
   function cpRender(rows) {
     var tb = $('cpTbody');
     var empty = $('cpEmpty');
@@ -4509,6 +5165,7 @@ td.check-col { width: 34px; text-align: center; }
         '<td>' + cpEsc(r.type || '—') + '</td>' +
         '<td>' + cpEsc(r.value || '—') + '</td>' +
         '<td style="max-width:180px;white-space:normal">' + cpEsc(r.note || '—') + '</td>' +
+        '<td style="white-space:nowrap">' + cpProjectTag(r.projectKeys) + '</td>' +
         '<td style="white-space:nowrap">' + cpEsc(cpFmt(r.createdAt)) + '</td>' +
         '<td style="white-space:nowrap">' + (r.exp ? cpEsc(cpFmt(r.exp)) : '永久') + '</td>' +
         '<td>' + (r.usedByName ? cpEsc(r.usedByName) : '—') + (r.usedBy ? '<br><span style="font-size:11px;color:#94a3b8">' + cpEsc(r.usedBy) + '</span>' : '') + '</td>' +

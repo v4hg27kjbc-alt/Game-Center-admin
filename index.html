@@ -4843,6 +4843,7 @@ td.check-col { width: 34px; text-align: center; }
     pmSetStatus(cfg.p + 'Status', '加载中…');
     recRequest(cfg.api + '?all=1').then(function (d) {
       st.items = (d && d.items) || [];
+      st.removed = (d && d.removed) || [];
       st.source = (d && d.source) || '';
       mgrRender(st);
       var kvNote = (d && d.kvAvailable === false) ? '；警告：服务端未绑定 NEWS_KV，保存会失败' : '';
@@ -4878,6 +4879,22 @@ td.check-col { width: 34px; text-align: center; }
         + '<button class="btn btn-ghost btn-sm" data-act="edit" data-id="' + pmEsc(it.id) + '" type="button">编辑</button>'
         + '<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="' + pmEsc(it.id) + '" type="button">' + (it.enabled ? '停用' : '启用') + '</button>'
         + '<button class="btn btn-ghost btn-sm" data-act="del" data-id="' + pmEsc(it.id) + '" type="button" style="color:#dc2626">删除</button>'
+        + '</div></td></tr>');
+    });
+    (st.removed || []).forEach(function (it) {
+      rows.push('<tr data-id="' + pmEsc(it.id) + '" style="background:#f8fafc">'
+        + '<td style="color:#94a3b8">' + pmEsc(it.order) + '</td>'
+        + '<td><span class="gc-pill off">已移除</span></td>'
+        + '<td style="font-size:12px;color:#64748b">' + pmEsc(mgrSlotLabel(st, it.slot)) + '</td>'
+        + '<td style="font-size:12px;color:#64748b">' + pmEsc(mgrFreqLabel(it.freq)) + '</td>'
+        + '<td>'
+        + '<div style="font-weight:600;color:#64748b;font-size:13px">' + pmEsc(it.name || it.title || '（未命名）') + '</div>'
+        + (it.key ? '<div class="gc-kindnote">前端标记：' + pmEsc(it.key) + ' · 内置项已被移除，主站当前不展示</div>' : '')
+        + '</td>'
+        + '<td>—</td>'
+        + '<td style="font-size:12px">内置</td>'
+        + '<td><div class="gc-acts-v">'
+        + '<button class="btn btn-ghost btn-sm" data-act="restore" data-id="' + pmEsc(it.id) + '" type="button" style="color:#0ea5e9">恢复</button>'
         + '</div></td></tr>');
     });
     tb.innerHTML = rows.join('');
@@ -4927,6 +4944,10 @@ td.check-col { width: 34px; text-align: center; }
         var nm = (it && (it.name || it.title)) || id;
         if (!window.confirm('确定删除' + cfg.label + '「' + nm + '」？删除后主站立即不再展示，此操作不可撤销。')) return;
         mgrPost(st, { action: 'delete', id: id }, '已删除：主站立即不再展示');
+        return;
+      }
+      if (act === 'restore') {
+        mgrPost(st, { action: 'restore', id: id }, '已恢复该内置项：主站立即展示，可继续启停与编辑');
       }
     });
     tb.addEventListener('change', function (e) {

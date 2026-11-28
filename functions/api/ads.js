@@ -221,10 +221,18 @@ export async function onRequestGet(context) {
 
   if (wantAll) {
     if (!(await isAdmin(request, env))) return fail('未授权：请先登录后台', 401, request);
+    const present = {};
+    base.forEach(function (b) { present[b.id] = true; });
+    const removed = builtinList().filter(function (b) {
+      return !present[b.id] && (store.deleted || []).indexOf(b.id) >= 0;
+    }).map(function (b) {
+      return Object.assign({}, b, { removed: true, enabled: false });
+    });
     return out({
       ok: true,
       kind: 'ad',
       items: base,
+      removed: removed,
       count: base.length,
       source: hasKv ? 'kv' : 'builtin',
       kvAvailable: store.available
@@ -323,6 +331,17 @@ export async function onRequestPost(context) {
       ordered.push(it);
     });
     items = ordered;
+  } else if (action === 'restore') {
+    const ids = (Array.isArray(body.ids) ? body.ids : [body.id])
+      .map(function (v) { return str(v, 64); })
+      .filter(function (id) { return !!id && !!BUILTIN_ID_SET[id]; });
+    if (!ids.length) return fail('缺少可恢复的内置广告 id', 400, request);
+    deleted = deleted.filter(function (x) { return ids.indexOf(x) < 0; });
+    const have = {};
+    items.forEach(function (it) { have[it.id] = true; });
+    builtinList().forEach(function (b) {
+      if (ids.indexOf(b.id) >= 0 && !have[b.id]) { b.enabled = true; items.push(b); }
+    });
   } else if (Array.isArray(body.items)) {
     items = normalizeList(body.items);
   } else {

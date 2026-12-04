@@ -1399,6 +1399,39 @@ td.check-col { width: 34px; text-align: center; }
 /* 按钮圆角与配色统一 */
 .content button, .content .btn, .modal button { border-radius: 9px; }
 
+/* ===== 人脸管理分区（feat-face-admin） ===== */
+.fa-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.fa-stat { flex: 1 1 130px; min-width: 120px; background: #fff; border: 1px solid #e6ebf3; border-radius: 12px; padding: 12px 14px; }
+.fa-stat-k { font-size: 12px; color: #64748b; }
+.fa-stat-v { font-size: 20px; font-weight: 700; color: #0f172a; margin-top: 4px; line-height: 1.2; }
+.fa-stat-v small { font-size: 12px; font-weight: 500; color: #94a3b8; }
+.fa-acc { background: #fff; border: 1px solid #e6ebf3; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+.fa-acc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.fa-acc-name { font-size: 14px; font-weight: 700; color: #0f172a; }
+.fa-acc-uid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #94a3b8; }
+.fa-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; border: 1px solid transparent; line-height: 1.6; }
+.fa-pill.full { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.fa-pill.half { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.fa-pill.none { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+.fa-pill.pending { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+.fa-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+.fa-face { width: 168px; border: 1px solid #e6ebf3; border-radius: 10px; padding: 8px; background: #fbfdff; }
+.fa-face.off { opacity: .62; }
+.fa-face-img { width: 100%; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; background: #f1f5f9; display: block; cursor: zoom-in; }
+.fa-face-ph { width: 100%; height: 112px; border-radius: 8px; border: 1px dashed #cbd5e1; background: #f8fafc; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 12px; }
+.fa-face-meta { margin-top: 6px; font-size: 11.5px; color: #64748b; line-height: 1.5; }
+.fa-face-name { font-size: 12.5px; font-weight: 700; color: #0f172a; }
+.fa-face-acts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.fa-face-acts button { font-size: 11.5px; padding: 3px 7px; }
+.fa-empty-face { width: 168px; min-height: 150px; border: 1px dashed #cbd5e1; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 12px; background: #f8fafc; text-align: center; padding: 8px; }
+.fa-detail-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.fa-detail-img { width: 220px; height: 220px; object-fit: cover; border-radius: 10px; border: 1px solid #e2e8f0; background: #f1f5f9; }
+.fa-kv { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; font-size: 12.5px; }
+.fa-kv dt { color: #64748b; }
+.fa-kv dd { margin: 0; color: #0f172a; word-break: break-all; }
+.fa-modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.fa-modal { background: #fff; border-radius: 14px; max-width: 720px; width: 100%; max-height: 86vh; overflow: auto; padding: 18px 20px; box-shadow: 0 24px 60px rgba(15,23,42,.28); }
+
 /* 分区标题：让页面层级更清晰 */
 .adm-sec-title {
   display: flex; align-items: center; gap: 8px;
@@ -1441,6 +1474,7 @@ td.check-col { width: 34px; text-align: center; }
       <a href="#" class="nav-item nav-primary-item" data-page="sms" data-role="owner,admin">📨 收发</a>
       <a href="#" class="nav-item nav-primary-item" data-page="token" data-role="owner,admin">Token 用量</a>
       <a href="#" class="nav-item nav-primary-item" data-page="users" data-role="owner,admin">用户管理</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="faces" data-role="owner,admin">人脸管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="tempaccounts" data-role="owner,admin">临时账户</a>
       <a href="#" class="nav-item nav-primary-item" data-page="trialfb" data-role="owner,admin">内测反馈</a>
       <a href="#" class="nav-item nav-primary-item" data-page="coupons" data-role="owner,admin">券码管理</a>
@@ -1951,6 +1985,35 @@ td.check-col { width: 34px; text-align: center; }
             <tbody id="taTbody"></tbody>
           </table>
           <p id="taEmpty" class="empty hidden">暂无临时账户</p>
+        </div>
+      </section>
+
+      <!-- 人脸管理（feat-face-admin 实验分区：按账号查看人脸、详情、状态维护、重新录入请求、2 张额度） -->
+      <section id="page-faces" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">人脸管理</div>
+            <p class="sub-note">数据与主站扫脸登录同源：读取 SMS_KV 的 <code>face:admin:v1</code> 账号清单快照与 <code>face:u:&lt;uid&gt;</code> 人脸记录（结构对齐主站 /api/face?action=admin-list）。缩略图仅供后台核对，特征描述子不下发；每账号上限 2 张人脸。本分区接口固定走当前站点同源的 <code>/api/face-admin</code>，不受「系统设置 → 接口基址」影响。</p>
+          </div>
+        </div>
+
+        <div class="fa-stats">
+          <div class="fa-stat"><div class="fa-stat-k">已录入账号</div><div class="fa-stat-v" id="faStatAccounts">—</div></div>
+          <div class="fa-stat"><div class="fa-stat-k">人脸总数</div><div class="fa-stat-v" id="faStatFaces">—</div></div>
+          <div class="fa-stat"><div class="fa-stat-k">额度已满账号</div><div class="fa-stat-v" id="faStatFull">—</div></div>
+          <div class="fa-stat"><div class="fa-stat-k">待重新录入</div><div class="fa-stat-v" id="faStatPending">—</div></div>
+        </div>
+
+        <div class="table-card">
+          <div class="toolbar-title" style="font-size:14px">账号人脸清单</div>
+          <div class="batch-bar">
+            <button id="faRefreshBtn" class="btn btn-ghost" type="button">刷新</button>
+            <input id="faSearch" class="input" type="text" placeholder="按账号名 / uid / 人脸 ID 过滤" style="max-width:280px">
+            <span id="faStatus" class="settings-note">尚未加载</span>
+          </div>
+          <p id="faKvNote" class="settings-note hidden" style="color:#b45309"></p>
+          <div id="faList" style="margin-top:12px"></div>
+          <p id="faEmpty" class="empty hidden">暂无人脸录入记录</p>
         </div>
       </section>
 
@@ -2989,7 +3052,7 @@ td.check-col { width: 34px; text-align: center; }
   function switchPage(name) {
     // 敏感面板前置身份验证（登录密码）
     if (typeof requireGate === 'function' && !requireGate(name)) return;
-    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'toasts', 'goods', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
+    var pages = ['dashboard', 'sms', 'token', 'users', 'faces', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'toasts', 'goods', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
     for (var i = 0; i < pages.length; i++) {
       var pg = $('page-' + pages[i]);
       if (pg) pg.classList.toggle('hidden', pages[i] !== name);
@@ -2998,12 +3061,13 @@ td.check-col { width: 34px; text-align: center; }
     for (var j = 0; j < navs.length; j++) {
       navs[j].classList.toggle('active', navs[j].getAttribute('data-page') === name);
     }
-    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', toasts: '通知管理', goods: '商品管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
+    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', faces: '人脸管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', toasts: '通知管理', goods: '商品管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
     $('pageTitle').textContent = titles[name] || '';
     if (name === 'dashboard') { loadStats(); renderTrend(); renderRecent(); renderNotes(); refreshLivePanels(); }
     if (name === 'sms') renderSmsPage();
     if (name === 'token') renderTokenPage();
     if (name === 'users') renderUsersPage();
+    if (name === 'faces') renderFacePage();
     if (name === 'tempaccounts') loadTempAccounts();
     if (name === 'trialfb') loadTrialFeedback();
     if (name === 'coupons') loadCoupons();
@@ -8082,6 +8146,324 @@ td.check-col { width: 34px; text-align: center; }
         mask.parentElement.classList.add('hidden');
       });
     });
+  }
+
+  // ===== 人脸管理分区（feat-face-admin） =====
+  var faState = { loaded: false, loading: false, accounts: [], q: '', bound: false, kvAvailable: null };
+
+  // 人脸接口固定走同源（当前站点 /api/face-admin），保证分支预览读写的是自身 Functions 与 KV，
+  // 不因 db.settings.adminApiBase 指向生产域名而误连生产后台。
+  function faApi(path, opts) {
+    opts = opts || {};
+    var headers = { 'Accept': 'application/json' };
+    var tk = recApiToken();
+    if (tk) headers['X-Admin-Token'] = tk;
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    var init = { method: opts.method || 'GET', headers: headers, credentials: 'same-origin' };
+    if (opts.body) init.body = JSON.stringify(opts.body);
+    return fetch(path, init).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+        if (!res.ok) {
+          if (res.status === 401 && typeof authLostNotice === 'function') authLostNotice();
+          var msg = (data && (data.message || data.error)) ? (data.message || data.error) : ('HTTP ' + res.status);
+          if (res.status === 503) {
+            return { ok: false, kvAvailable: (data && data.kvAvailable === false) ? false : null, message: msg, hint: (data && data.hint) || '' };
+          }
+          var err = new Error(msg);
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function faStatus(msg, isErr) {
+    pmSetStatus('faStatus', msg, isErr);
+  }
+
+  function faFmtTime(v) {
+    if (!v) return '—';
+    var s = String(v);
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function faQuotaPill(a) {
+    if (!a.faceCount) return '<span class="fa-pill none">未录入 · 0/' + a.maxFaces + '</span>';
+    if (a.full) return '<span class="fa-pill full">额度已满 ' + a.faceCount + '/' + a.maxFaces + '</span>';
+    return '<span class="fa-pill half">已用 ' + a.faceCount + '/' + a.maxFaces + ' · 余 ' + a.slotsLeft + '</span>';
+  }
+
+  function faStatusPill(f) {
+    if (f.status === 'disabled') return '<span class="gc-pill off">已停用</span>';
+    if (f.status === 'deleted') return '<span class="gc-pill off">已删除</span>';
+    return '<span class="gc-pill on">启用中</span>';
+  }
+
+  function faFaceCard(a, f) {
+    var img = f.thumb
+      ? '<img class="fa-face-img" src="' + pmEsc(f.thumb) + '" alt="人脸缩略图" data-act="detail" data-uid="' + pmEsc(a.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">'
+      : '<div class="fa-face-ph">无缩略图</div>';
+    var acts = '<div class="fa-face-acts">'
+      + '<button class="btn btn-ghost" type="button" data-act="detail" data-uid="' + pmEsc(a.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">详情</button>'
+      + '<button class="btn btn-ghost" type="button" data-act="rename" data-uid="' + pmEsc(a.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">更名</button>'
+      + '<button class="btn btn-ghost" type="button" data-act="' + (f.status === 'disabled' ? 'enable' : 'disable') + '" data-uid="' + pmEsc(a.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">' + (f.status === 'disabled' ? '启用' : '停用') + '</button>'
+      + '<button class="btn btn-ghost" type="button" data-act="delete" data-uid="' + pmEsc(a.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">删除</button>'
+      + '</div>';
+    return '<div class="fa-face' + (f.status === 'disabled' ? ' off' : '') + '">'
+      + img
+      + '<div class="fa-face-meta"><div class="fa-face-name">' + pmEsc(f.label || '未命名人脸') + '</div>'
+      + '录入 ' + pmEsc(faFmtTime(f.createdAt)) + '<br>'
+      + faStatusPill(f) + ' <span class="fa-acc-uid">' + pmEsc(String(f.faceId).slice(0, 10)) + '</span></div>'
+      + acts + '</div>';
+  }
+
+  function faAccountCard(a) {
+    var faces = (a.faces || []).map(function (f) { return faFaceCard(a, f); }).join('');
+    var blanks = '';
+    for (var i = a.faceCount; i < a.maxFaces; i++) blanks += '<div class="fa-empty-face">额度空闲<br>可在主站重新录入</div>';
+    var rotated = (a.rotatedFaces || []).length
+      ? '<div class="fa-face-meta" style="margin-top:8px">已删除记录 ' + a.rotatedFaces.length + ' 条（软删除，缩略图已清除，可在主站重新录入）</div>'
+      : '';
+    var devLine = (a.devices && a.devices.length)
+      ? '<div class="fa-face-meta">绑定设备 ' + a.devices.length + ' 台：' + a.devices.map(function (d) {
+          return pmEsc(d.platform || '未知平台') + ' · ' + pmEsc(String(d.deviceId).slice(0, 8)) + '…（最近登录 ' + pmEsc(faFmtTime(d.lastLoginAt)) + '）';
+        }).join('；') + '</div>'
+      : '<div class="fa-face-meta">暂无绑定设备记录</div>';
+    var reLine = a.reEnroll
+      ? '<span class="fa-pill pending">已请求重新录入 · ' + pmEsc(faFmtTime(a.reEnroll.requestedAt)) + '</span>'
+      : '';
+    return '<div class="fa-acc">'
+      + '<div class="fa-acc-head">'
+      + '<span class="fa-acc-name">' + pmEsc(a.username || '（未命名账号）') + '</span>'
+      + '<span class="fa-acc-uid">' + pmEsc(a.uid) + '</span>'
+      + faQuotaPill(a) + reLine
+      + '<span style="flex:1"></span>'
+      + '<button class="btn btn-ghost" type="button" data-act="request-reenroll" data-uid="' + pmEsc(a.uid) + '">' + (a.reEnroll ? '重新发起录入请求' : '发起重新录入请求') + '</button>'
+      + (a.reEnroll ? '<button class="btn btn-ghost" type="button" data-act="cancel-reenroll" data-uid="' + pmEsc(a.uid) + '">撤销请求</button>' : '')
+      + '</div>'
+      + devLine
+      + '<div class="fa-grid" style="margin-top:10px">' + faces + blanks + '</div>'
+      + rotated
+      + '</div>';
+  }
+
+  function faRender() {
+    var list = $('faList');
+    var empty = $('faEmpty');
+    if (!list) return;
+    var q = String(faState.q || '').trim().toLowerCase();
+    var arr = faState.accounts.filter(function (a) {
+      if (!q) return true;
+      if (String(a.uid).toLowerCase().indexOf(q) >= 0) return true;
+      if (String(a.username || '').toLowerCase().indexOf(q) >= 0) return true;
+      var hit = (a.faces || []).some(function (f) {
+        return String(f.faceId).toLowerCase().indexOf(q) >= 0 || String(f.label || '').toLowerCase().indexOf(q) >= 0;
+      });
+      return hit;
+    });
+    list.innerHTML = arr.map(faAccountCard).join('');
+    if (empty) empty.classList.toggle('hidden', arr.length > 0 || faState.loading);
+  }
+
+  function faFillStats(d) {
+    var a1 = $('faStatAccounts'); if (a1) a1.textContent = String(d.totalAccounts || 0);
+    var a2 = $('faStatFaces'); if (a2) a2.textContent = String(d.totalFaces || 0);
+    var a3 = $('faStatFull'); if (a3) a3.textContent = String(d.fullAccounts || 0);
+    var a4 = $('faStatPending'); if (a4) a4.textContent = String(d.pendingReEnroll || 0);
+  }
+
+  function faLoad(force) {
+    if (faState.loading) return;
+    if (faState.loaded && !force) { faRender(); return; }
+    faState.loading = true;
+    faStatus('加载中…');
+    var kw = $('faKvNote'); if (kw) { kw.classList.add('hidden'); kw.textContent = ''; }
+    faApi('/api/face-admin?action=list').then(function (d) {
+      faState.loading = false;
+      faState.loaded = true;
+      if (!d || d.ok === false) {
+        faState.kvAvailable = (d && d.kvAvailable === false) ? false : null;
+        faState.accounts = [];
+        faRender();
+        if (faState.kvAvailable === false) {
+          if (kw) {
+            kw.classList.remove('hidden');
+            kw.textContent = 'KV 未绑定：当前部署环境缺少 SMS_KV（人脸数据存储），接口返回 KV_UNAVAILABLE，页面无真实数据。绑定方式：Cloudflare Pages → henry126923-admincenter → Settings → Functions → KV namespace bindings，在 Preview 环境把变量名 SMS_KV 绑定到 namespace 5340f1a0b56a46e594be796dec70c1a9（与主站同一 namespace），保存后重新部署分支预览。';
+          }
+          faStatus('接口不可用（KV_UNAVAILABLE）', true);
+        } else {
+          faStatus('加载失败：' + ((d && d.message) || '未知错误'), true);
+        }
+        return;
+      }
+      faState.kvAvailable = true;
+      faState.accounts = d.accounts || [];
+      faFillStats(d);
+      faRender();
+      faStatus('共 ' + (d.totalAccounts || 0) + ' 个账号 / ' + (d.totalFaces || 0) + ' 张人脸 · 快照 ' + faFmtTime(d.updatedAt));
+    }).catch(function (e) {
+      faState.loading = false;
+      faRender();
+      faStatus('加载失败：' + ((e && e.message) || '网络错误'), true);
+    });
+  }
+
+  function faCloseDetail() {
+    var m = $('faDetailMask');
+    if (m && m.parentNode) m.parentNode.removeChild(m);
+  }
+
+  function faOpenDetail(uid, faceId) {
+    faApi('/api/face-admin?action=detail&uid=' + encodeURIComponent(uid) + '&faceId=' + encodeURIComponent(faceId)).then(function (d) {
+      if (!d || d.ok === false) { faStatus('详情加载失败：' + ((d && d.message) || '未知错误'), true); return; }
+      var f = d.face || {};
+      var dev = d.device || {};
+      var kv = ''
+        + '<dl class="fa-kv">'
+        + '<dt>账号</dt><dd>' + pmEsc(d.username || '（未命名）') + ' · ' + pmEsc(d.uid) + '</dd>'
+        + '<dt>人脸名称</dt><dd>' + pmEsc(f.label || '未命名人脸') + '</dd>'
+        + '<dt>人脸 ID</dt><dd>' + pmEsc(f.faceId) + '</dd>'
+        + '<dt>状态</dt><dd>' + faStatusPill(f) + '</dd>'
+        + '<dt>录入时间</dt><dd>' + pmEsc(faFmtTime(f.createdAt)) + '</dd>'
+        + '<dt>最后更新</dt><dd>' + pmEsc(faFmtTime(f.updatedAt)) + '</dd>'
+        + '<dt>记录版本</dt><dd>v' + pmEsc(String(f.version || 0)) + ' · 来源 ' + pmEsc(f.source || '—') + '</dd>'
+        + '<dt>额度</dt><dd>' + pmEsc(String(d.maxFaces || 2)) + ' 张 / 账号</dd>'
+        + '</dl>';
+      var devKv = ''
+        + '<dl class="fa-kv" style="margin-top:12px">'
+        + '<dt>设备 ID</dt><dd>' + pmEsc(dev.deviceId || '—') + '</dd>'
+        + '<dt>平台</dt><dd>' + pmEsc(dev.platform || '—') + '</dd>'
+        + '<dt>User Agent</dt><dd>' + pmEsc(dev.ua || '—') + '</dd>'
+        + '<dt>首次出现</dt><dd>' + pmEsc(faFmtTime(dev.firstSeenAt || dev.createdAt)) + '</dd>'
+        + '<dt>最近登录</dt><dd>' + pmEsc(faFmtTime(dev.lastLoginAt)) + '</dd>'
+        + '<dt>登录次数</dt><dd>' + pmEsc(String(dev.loginCount || 0)) + '</dd>'
+        + '<dt>可信设备</dt><dd>' + (dev.trusted ? '是' : '否') + '</dd>'
+        + '</dl>';
+      var img = f.thumb
+        ? '<img class="fa-detail-img" src="' + pmEsc(f.thumb) + '" alt="人脸采集照片">'
+        : '<div class="fa-detail-img" style="display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px">无缩略图</div>';
+      var mask = document.createElement('div');
+      mask.className = 'fa-modal-mask';
+      mask.id = 'faDetailMask';
+      mask.innerHTML = '<div class="fa-modal">'
+        + '<div style="display:flex;align-items:center;margin-bottom:12px"><div class="toolbar-title" style="margin:0;font-size:15px">人脸详情</div><span style="flex:1"></span>'
+        + '<button class="btn btn-ghost" type="button" data-act="close-detail">关闭</button></div>'
+        + '<div class="fa-detail-row">' + img + '<div style="flex:1;min-width:240px">' + kv + devKv + '</div></div>'
+        + '<div class="fa-face-acts" style="margin-top:14px">'
+        + '<button class="btn btn-ghost" type="button" data-act="rename" data-uid="' + pmEsc(d.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">更名</button>'
+        + '<button class="btn btn-ghost" type="button" data-act="' + (f.status === 'disabled' ? 'enable' : 'disable') + '" data-uid="' + pmEsc(d.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">' + (f.status === 'disabled' ? '启用' : '停用') + '</button>'
+        + '<button class="btn btn-ghost" type="button" data-act="delete" data-uid="' + pmEsc(d.uid) + '" data-faceid="' + pmEsc(f.faceId) + '">删除</button>'
+        + '</div>'
+        + '</div>';
+      mask.addEventListener('click', function (ev) {
+        if (ev.target === mask) { faCloseDetail(); return; }
+        var btn = ev.target.closest ? ev.target.closest('[data-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-act');
+        if (act === 'close-detail') { faCloseDetail(); return; }
+        faDoAction(act, btn.getAttribute('data-uid'), btn.getAttribute('data-faceid'));
+      });
+      document.body.appendChild(mask);
+    }).catch(function (e) {
+      faStatus('详情加载失败：' + ((e && e.message) || '网络错误'), true);
+    });
+  }
+
+  function faDoAction(act, uid, faceId) {
+    if (!act || !uid) return;
+    if (act === 'detail') { faOpenDetail(uid, faceId); return; }
+
+    if (act === 'rename') {
+      var cur = '';
+      for (var i = 0; i < faState.accounts.length; i++) {
+        if (faState.accounts[i].uid !== uid) continue;
+        (faState.accounts[i].faces || []).forEach(function (f) { if (f.faceId === faceId) cur = f.label || ''; });
+      }
+      var label = window.prompt('人脸名称（1-24 字，便于区分同账号多张人脸）', cur);
+      if (label === null) return;
+      label = String(label).replace(/[\r\n\t]/g, ' ').trim();
+      if (!label) { faStatus('名称不能为空', true); return; }
+      if (label === cur) { faStatus('名称未变更'); return; }
+      faSend({ action: 'rename', uid: uid, faceId: faceId, label: label }, '已更名');
+      return;
+    }
+
+    if (act === 'disable' || act === 'enable') {
+      faSend({ action: act, uid: uid, faceId: faceId }, act === 'disable' ? '已停用该人脸' : '已启用该人脸');
+      return;
+    }
+
+    if (act === 'delete') {
+      if (!window.confirm('确认删除该人脸记录？\n\n本操作在后台做软删除（status=deleted）并清除缩略图，账号可在主站重新录入；不可在后台直接恢复，请确认。')) return;
+      faSend({ action: 'delete', uid: uid, faceId: faceId }, '已删除该人脸');
+      return;
+    }
+
+    if (act === 'request-reenroll') {
+      var note = window.prompt('向该账号发起重新录入请求，可填写备注（如：照片模糊，请重新采集）', '管理员请求重新录入人脸');
+      if (note === null) return;
+      faSend({ action: 'request-reenroll', uid: uid, note: String(note).slice(0, 200) }, '已发起重新录入请求');
+      return;
+    }
+
+    if (act === 'cancel-reenroll') {
+      if (!window.confirm('确认撤销该账号的重新录入请求？')) return;
+      faSend({ action: 'cancel-reenroll', uid: uid }, '已撤销重新录入请求');
+      return;
+    }
+  }
+
+  function faSend(body, okMsg) {
+    faStatus('提交中…');
+    faApi('/api/face-admin', { method: 'POST', body: body }).then(function (d) {
+      if (!d || d.ok === false) {
+        faStatus('操作失败：' + ((d && d.message) || '未知错误'), true);
+        if (d && d.kvAvailable === false) faLoad(true);
+        return;
+      }
+      faStatus(okMsg || '操作成功');
+      faCloseDetail();
+      // 用返回的账号快照就地更新，避免整页重排闪烁
+      if (d.account) {
+        var s = faState.accounts.map(function (a) { return a.uid === d.account.uid ? d.account : a; });
+        var nowFull = s.filter(function (a) { return a.full; }).length;
+        var nowFaces = s.reduce(function (n, a) { return n + (a.faceCount || 0); }, 0);
+        var nowPending = s.filter(function (a) { return !!a.reEnroll; }).length;
+        faState.accounts = s;
+        faFillStats({ totalAccounts: s.length, totalFaces: nowFaces, fullAccounts: nowFull, pendingReEnroll: nowPending });
+        faRender();
+      } else {
+        faLoad(true);
+      }
+    }).catch(function (e) {
+      faStatus('操作失败：' + ((e && e.message) || '网络错误'), true);
+    });
+  }
+
+  function bindFaceEvents() {
+    if (faState.bound) return;
+    faState.bound = true;
+    var rf = $('faRefreshBtn');
+    if (rf) rf.addEventListener('click', function () { faState.loaded = false; faLoad(true); });
+    var si = $('faSearch');
+    if (si) si.addEventListener('input', function () { faState.q = si.value || ''; faRender(); });
+    var list = $('faList');
+    if (list) list.addEventListener('click', function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!btn) return;
+      faDoAction(btn.getAttribute('data-act'), btn.getAttribute('data-uid'), btn.getAttribute('data-faceid'));
+    });
+  }
+
+  function renderFacePage() {
+    bindFaceEvents();
+    faLoad(false);
   }
 
   // ===== 启动 =====

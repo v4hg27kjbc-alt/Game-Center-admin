@@ -8310,7 +8310,16 @@ td.check-col { width: 34px; text-align: center; }
     }).catch(function (e) {
       faState.loading = false;
       faRender();
-      faStatus('加载失败：' + ((e && e.message) || '网络错误'), true);
+      var st = e && e.status;
+      if (st === 401) {
+        if (kw) {
+          kw.classList.remove('hidden');
+          kw.textContent = '鉴权未通过（HTTP 401）：当前部署环境既没有可用的管理员会话，也没有配置 ADMIN_TOKEN。分支预览环境通常不继承生产变量，请补环境变量 ADMIN_USER / ADMIN_PASSWORD / ADMIN_TOKEN，并绑定 KV（变量名 SMS_KV → namespace 5340f1a0b56a46e594be796dec70c1a9），保存后重新部署该分支预览。';
+        }
+        faStatus('未授权：缺少管理员会话或 ADMIN_TOKEN', true);
+      } else {
+        faStatus('加载失败：' + ((e && e.message) || '网络错误'), true);
+      }
     });
   }
 

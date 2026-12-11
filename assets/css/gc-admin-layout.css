@@ -163,3 +163,18 @@
     width: auto;
   }
 }
+
+/* ============================================================
+   局部层级（仅后台自身弹窗/遮罩/抽屉/toast，不做任何泛匹配）
+   原则：
+   - 不使用 [class*="overlay"] 之类会误伤普通元素的选择器；
+   - 不使用 display:none !important 之类会误伤可见元素的收口；
+   - 用 body 前缀提高特异性，稳定压过页面内联 .modal{z-index:100}；
+   - 只提升层级，不改变显隐与命中区域。
+   ============================================================ */
+body .modal { z-index: 4000; }
+body .modal > .modal-mask { z-index: 1; }
+body .modal > .modal-card { position: relative; z-index: 2; }
+body .visitor-overlay { z-index: 4100; }
+body .visitor-overlay > .modal-card { position: relative; z-index: 2; }
+body .gc-toast-wrap { z-index: 4200; }

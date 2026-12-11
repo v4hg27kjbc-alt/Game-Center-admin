@@ -7,6 +7,11 @@
 <link rel="icon" type="image/svg+xml" href="/favicon-badge.svg?v=34">
 <link rel="mask-icon" href="/favicon-badge.svg" color="#164a8a">
 <link rel="apple-touch-icon" href="/favicon-badge.svg">
+<!-- 新增后台能力样式（横排布局 / 公共 toast / 人脸管理 / AI 入口管理） -->
+<link rel="stylesheet" href="/assets/css/gc-admin-layout.css?v=1">
+<link rel="stylesheet" href="/assets/css/gc-admin-common.css?v=1">
+<link rel="stylesheet" href="/assets/css/gc-admin-face.css?v=1">
+<link rel="stylesheet" href="/assets/css/gc-admin-ai-entries.css?v=1">
 <style>
 /* aviation-admin 深色玻璃拟态 · 与民航收藏馆主网页视觉一致
    航空蓝深空背景 + 玻璃卡片 + 蓝紫渐变 AI 按钮 + 扫光光效 */
@@ -1450,6 +1455,8 @@ td.check-col { width: 34px; text-align: center; }
       <a href="#" class="nav-item nav-primary-item" data-page="ads" data-role="owner,admin">广告管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="toasts" data-role="owner,admin">通知管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="goods" data-role="owner,admin">商品管理</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="face" data-role="owner,admin">人脸管理</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="aientries" data-role="owner,admin">AI 入口管理</a>
       <button type="button" class="nav-divider nav-more-toggle" id="navMoreToggle" aria-expanded="true" aria-controls="navMoreGroup" title="展开 / 收起更多功能">
         <span>更多</span>
         <svg class="nav-more-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -2627,6 +2634,129 @@ td.check-col { width: 34px; text-align: center; }
           <div id="visitorAdminList" class="token-list"></div>
         </div>
       </section>
+
+      <!-- 人脸管理（新增分区，逻辑见 assets/js/gc-admin-face.js） -->
+      <section id="page-face" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">人脸管理 · 扫脸登录</div>
+            <p class="sub-note face-toolbar-hint">
+              数据来自主站 <code>/api/face</code>；管理员令牌走请求头 <code>X-Admin-Token</code>，复用「系统设置 → 主站 API 配置」里的 <code>ADMIN_TOKEN</code>。
+              每张人脸有效期 100 天，剩余 ≤15 天标黄、已过期标红；「强制重提」会让该用户下次扫脸时重新采集。
+            </p>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn btn-ghost" id="faceRefreshBtn" type="button">刷新列表</button>
+          </div>
+        </div>
+        <div id="faceStatus" class="list-status"></div>
+
+        <div class="stat-cards face-stats">
+          <div class="stat-card face-stat-card">
+            <div class="stat-num" id="faceStatUsers">—</div>
+            <div class="stat-label">总人数</div>
+          </div>
+          <div class="stat-card face-stat-card">
+            <div class="stat-num" id="faceStatFaces">—</div>
+            <div class="stat-label">总人脸数</div>
+          </div>
+          <div class="stat-card face-stat-card" id="faceStatExpiredCard">
+            <div class="stat-num" id="faceStatExpired">—</div>
+            <div class="stat-label">已过期</div>
+          </div>
+          <div class="stat-card face-stat-card" id="faceStatForceCard">
+            <div class="stat-num" id="faceStatForce">—</div>
+            <div class="stat-label">待重提</div>
+          </div>
+        </div>
+
+        <div class="table-card" id="faceTableWrap" style="margin-bottom:16px">
+          <div style="overflow-x:auto">
+            <table class="table face-table">
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>人脸</th>
+                  <th>缩略图</th>
+                  <th>采集时间</th>
+                  <th>到期时间</th>
+                  <th>剩余天数</th>
+                  <th>强制重提</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="faceTbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <p id="faceEmpty" class="empty hidden">暂无人脸数据（或尚未加载）</p>
+
+        <!-- 人脸大图弹窗 -->
+        <div id="facePhotoModal" class="modal hidden">
+          <div class="modal-mask" id="facePhotoMask"></div>
+          <div class="modal-card face-photo-card">
+            <h3>人脸大图</h3>
+            <div class="face-photo-box">
+              <img id="facePhotoImg" alt="人脸大图">
+            </div>
+            <div class="face-photo-meta" id="facePhotoMeta"></div>
+            <div class="modal-actions">
+              <button class="btn btn-ghost" id="facePhotoForce" type="button">强制重提</button>
+              <button class="btn btn-primary" id="facePhotoClose" type="button">关闭</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI 入口管理（新增分区，逻辑见 assets/js/gc-admin-ai-entries.js） -->
+      <section id="page-aientries" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">AI 入口管理 · 全站入口开关</div>
+            <p class="sub-note">
+              数据来自主站 <code>/api/ai-entries</code>，保存为全量覆盖（POST 同地址，请求头 <code>X-Admin-Token</code>）；
+              保存后会自动回读一次确认服务端结果。
+            </p>
+          </div>
+          <div class="toolbar-right aie-toolbar-actions">
+            <button class="btn btn-ghost" id="aieAddBtn" type="button">新增入口</button>
+            <button class="btn btn-ghost" id="aieAllOnBtn" type="button">全部启用</button>
+            <button class="btn btn-ghost" id="aieAllOffBtn" type="button">全部停用</button>
+            <button class="btn btn-ghost" id="aieRefreshBtn" type="button">刷新</button>
+            <span id="aieDirty" class="aie-dirty hidden">有未保存修改</span>
+            <button class="btn btn-primary" id="aieSaveBtn" type="button">保存全部</button>
+          </div>
+        </div>
+
+        <div class="aie-notice">
+          <div>
+            <b>全站 AI 统一模型 kimi-k2.6，关闭的入口在前端自动隐藏。</b>
+            <div>修改后必须点「保存全部」才会写入主站；<code class="gc-code">selector</code> 填主站页面上的 CSS 选择器，<code class="gc-code">enabled</code> 关闭即为隐藏该入口。</div>
+          </div>
+        </div>
+
+        <div id="aieStatus" class="list-status"></div>
+        <div id="aieCount" class="list-status"></div>
+
+        <div class="table-card" style="margin-bottom:16px">
+          <div style="overflow-x:auto">
+            <table class="table aie-table">
+              <thead>
+                <tr>
+                  <th style="width:92px">启用</th>
+                  <th style="width:22%">名称</th>
+                  <th style="width:22%">选择器 selector</th>
+                  <th style="width:150px">模型 / ID</th>
+                  <th>备注 note</th>
+                  <th style="width:150px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="aieTbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <p id="aieEmpty" class="empty hidden">暂无 AI 入口，点「新增入口」添加</p>
+      </section>
     </main>
   </div>
 </div>
@@ -2989,7 +3119,7 @@ td.check-col { width: 34px; text-align: center; }
   function switchPage(name) {
     // 敏感面板前置身份验证（登录密码）
     if (typeof requireGate === 'function' && !requireGate(name)) return;
-    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'toasts', 'goods', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
+    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'toasts', 'goods', 'face', 'aientries', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
     for (var i = 0; i < pages.length; i++) {
       var pg = $('page-' + pages[i]);
       if (pg) pg.classList.toggle('hidden', pages[i] !== name);
@@ -2998,7 +3128,7 @@ td.check-col { width: 34px; text-align: center; }
     for (var j = 0; j < navs.length; j++) {
       navs[j].classList.toggle('active', navs[j].getAttribute('data-page') === name);
     }
-    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', toasts: '通知管理', goods: '商品管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
+    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', toasts: '通知管理', goods: '商品管理', face: '人脸管理', aientries: 'AI 入口管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
     $('pageTitle').textContent = titles[name] || '';
     if (name === 'dashboard') { loadStats(); renderTrend(); renderRecent(); renderNotes(); refreshLivePanels(); }
     if (name === 'sms') renderSmsPage();
@@ -3014,6 +3144,8 @@ td.check-col { width: 34px; text-align: center; }
     if (name === 'ads') renderAdPage();
     if (name === 'toasts') renderToastPage();
     if (name === 'goods') renderGoodsPage();
+    if (name === 'face' && window.GcFaceAdmin) window.GcFaceAdmin.show();
+    if (name === 'aientries' && window.GcAiEntriesAdmin) window.GcAiEntriesAdmin.show();
     if (name === 'feedbacks') loadFeedbacks();
     if (name === 'recommendations') loadRecommendations(false);
     if (name === 'ops') loadOpsTopics();
@@ -8204,5 +8336,10 @@ td.check-col { width: 34px; text-align: center; }
   window.gcApplyActLayout = apply;
 })();
 </script>
+<!-- 新增后台能力脚本：公共能力 → 横排布局 → 人脸管理 → AI 入口管理 -->
+<script src="/assets/js/gc-admin-common.js?v=1"></script>
+<script src="/assets/js/gc-admin-layout.js?v=1"></script>
+<script src="/assets/js/gc-admin-face.js?v=1"></script>
+<script src="/assets/js/gc-admin-ai-entries.js?v=1"></script>
 </body>
 </html>

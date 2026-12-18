@@ -5188,9 +5188,9 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
         host.appendChild(h2);
         if (!(k.accounts || []).length) host.appendChild(mcpNote('暂无联通记录。客户端首次握手后这里会出现记录。'));
         else host.appendChild(mcpTable(
-          ['客户端', '账号 / 配置标签', '来源地区', 'token 指纹', '首次联通', '最近活动', '联通', '调用', '失败'],
+          ['客户端', '账号 / 配置标签', '是否联通', '来源地区', 'token 指纹', '首次联通', '最近活动', '联通', '调用', '失败'],
           (k.accounts || []).map(function (r) {
-            return [r.client_name || '未知', (r.token_label || r.user_id || '') + ' / ' + (r.session_key || ''), r.country || '-', r.token_fp || '-', r.first_at || '-', r.last_at || '-', r.connects, r.calls, r.fails];
+            return [r.client_name || '未知', (r.token_label || r.user_id || '未授权尝试') + ' / ' + (r.session_key || ''), (r.connects > 0 ? '已联通' : '未联通'), r.country || '-', r.token_fp || '-', r.first_at || '-', r.last_at || '-', r.connects, r.calls, r.fails];
           })
         ));
 

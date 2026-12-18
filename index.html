@@ -1503,6 +1503,22 @@ body:not(.theme-light) :is(.btn-primary, .btn.primary, .gca-btn.gca-primary) { b
 
 /* badge / 状态标签 */
 body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
+
+    /* v2 浅色主题：深色半透明容器与硬编码白字的可见性修正（精确选择器，无通配符） */
+    body.theme-light .stat-num,
+    body.theme-light .ops-stat-num { color: var(--adm-text-head) !important; }
+    body.theme-light .ops-stat-label,
+    body.theme-light .ops-item-meta,
+    body.theme-light .ops-col-title,
+    body.theme-light .ops-tip,
+    body.theme-light .ai-advice-note,
+    body.theme-light .ai-advice-row b,
+    body.theme-light .ai-summary-card h3,
+    body.theme-light .live-item a.live-title { color: var(--adm-text) !important; }
+    body.theme-light .ops-stat,
+    body.theme-light .ops-col { background: #f1f5f9; }
+    body.theme-light .ops-item { background: #eef2ff; }
+    body.theme-light .live-item { background: #f8fafc; border-color: #e2e8f0; }
 </style>
 </head>
 <body>

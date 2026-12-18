@@ -1557,6 +1557,7 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
       <a href="#" class="nav-item nav-primary-item" data-page="billing" data-role="owner,admin">收费管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="maint" data-role="owner,admin">维护控制</a>
       <a href="#" class="nav-item nav-primary-item" data-page="banners" data-role="owner,admin">横幅管理</a>
+      <a href="#" class="nav-item nav-primary-item" data-page="mcp" data-role="owner,admin">MCP 接入</a>
       <a href="#" class="nav-item nav-primary-item" data-page="ads" data-role="owner,admin">广告管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="toasts" data-role="owner,admin">通知管理</a>
       <a href="#" class="nav-item nav-primary-item" data-page="goods" data-role="owner,admin">商品管理</a>
@@ -2280,6 +2281,35 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
       </section>
 
             <!-- 广告管理（分类二：广告） -->
+      <section id="page-mcp" class="page hidden">
+        <div class="toolbar">
+          <div>
+            <div class="toolbar-title">MCP 接入 · WorkBuddy / 千问办公 / 豆包办公</div>
+            <p class="sub-note">主站 <code>/mcp</code> 为 Streamable HTTP 远程 MCP 服务，Bearer Token 鉴权，未授权一律返回 HTTP 401；全部工具只读，不触碰资金与账号写操作。本页可直接复制完整 token 与三端配置片段，粘进客户端即可连上。上线横幅 <code>builtin-mcpbanner</code> 在「横幅管理」页可改文案、链接与启停。</p>
+          </div>
+        </div>
+        <div id="mcpStatus" class="list-status"></div>
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            <button class="btn btn-ghost" id="mcpRefreshBtn" type="button">刷新</button>
+            <a class="btn btn-ghost" href="/mcp-guide" target="_blank" rel="noopener" id="mcpGuideLink">打开公开引导页</a>
+          </div>
+          <div id="mcpInfo"></div>
+        </div>
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="toolbar-title" style="margin-bottom:8px">Token（管理员可见，复制后填入客户端）</div>
+          <div id="mcpTokens"></div>
+        </div>
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="toolbar-title" style="margin-bottom:8px">三端配置片段</div>
+          <div id="mcpSnippets"></div>
+        </div>
+        <div class="table-card">
+          <div class="toolbar-title" style="margin-bottom:8px">已授权工具与资源（15 个只读工具）</div>
+          <div id="mcpTools"></div>
+        </div>
+      </section>
+
       <section id="page-ads" class="page hidden">
         <div class="toolbar">
           <div>
@@ -3297,7 +3327,7 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
   function switchPage(name) {
     // 敏感面板前置身份验证（登录密码）
     if (typeof requireGate === 'function' && !requireGate(name)) return;
-    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'ads', 'toasts', 'goods', 'face', 'aientries', 'datasaver', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
+    var pages = ['dashboard', 'sms', 'token', 'users', 'tempaccounts', 'trialfb', 'coupons', 'billing', 'maint', 'banners', 'mcp', 'ads', 'toasts', 'goods', 'face', 'aientries', 'datasaver', 'feedbacks', 'recommendations', 'ops', 'notices', 'trash', 'vault', 'sites', 'settings'];
     for (var i = 0; i < pages.length; i++) {
       var pg = $('page-' + pages[i]);
       if (pg) pg.classList.toggle('hidden', pages[i] !== name);
@@ -3306,7 +3336,7 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
     for (var j = 0; j < navs.length; j++) {
       navs[j].classList.toggle('active', navs[j].getAttribute('data-page') === name);
     }
-    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', ads: '广告管理', toasts: '通知管理', goods: '商品管理', face: '人脸管理', aientries: 'AI 入口管理', datasaver: '省流管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
+    var titles = { dashboard: '数据看板', sms: '收发模块', token: 'Token 用量', users: '用户管理', tempaccounts: '临时账户', trialfb: '内测反馈', coupons: '券码管理', billing: '收费管理', maint: '维护控制', banners: '横幅管理', mcp: 'MCP 接入', ads: '广告管理', toasts: '通知管理', goods: '商品管理', face: '人脸管理', aientries: 'AI 入口管理', datasaver: '省流管理', feedbacks: '反馈管理', recommendations: '推荐机型', ops: '运营选题', notices: '公告管理', trash: '回收站', vault: '密钥保险柜', sites: '站点管理', settings: '系统设置' };
     $('pageTitle').textContent = titles[name] || '';
     if (name === 'dashboard') { loadStats(); renderTrend(); renderRecent(); renderNotes(); refreshLivePanels(); }
     if (name === 'sms') renderSmsPage();
@@ -3319,6 +3349,7 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
     if (name === 'usercontrol') { switchPage('dashboard'); return; } // 服务台已下架，旧链接兜底回看板
     if (name === 'maint') renderMaintPage();
     if (name === 'banners') renderBannerPage();
+    if (name === 'mcp') renderMcpPage();
     if (name === 'ads') renderAdPage();
     if (name === 'toasts') renderToastPage();
     if (name === 'goods') renderGoodsPage();
@@ -4987,6 +5018,131 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
     });
     return out;
   }
+
+  // ===== MCP 接入管理（/api/mcp-admin）=====
+  var mcpCache = null;
+  function mcpEl(id) { return document.getElementById(id); }
+  function mcpStatus(msg, isErr) {
+    var el = mcpEl('mcpStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.style.color = isErr ? 'var(--danger, #e5484d)' : '';
+  }
+  function mcpCopy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { mcpStatus('已复制到剪贴板'); }, function () { mcpStatus('复制失败，请手动选择文本', true); });
+      return;
+    }
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.top = '-1000px';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      mcpStatus('已复制到剪贴板');
+    } catch (e) { mcpStatus('复制失败，请手动选择文本', true); }
+  }
+  function mcpRow(label, value, copyable) {
+    var wrap = document.createElement('div');
+    wrap.className = 'ds-kv';
+    wrap.style.marginBottom = '6px';
+    var b = document.createElement('strong');
+    b.textContent = label + '：';
+    wrap.appendChild(b);
+    var code = document.createElement('code');
+    code.textContent = value;
+    code.style.wordBreak = 'break-all';
+    wrap.appendChild(code);
+    if (copyable) {
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn btn-ghost'; btn.textContent = '复制';
+      btn.style.marginLeft = '8px';
+      btn.addEventListener('click', function () { mcpCopy(value); });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+  function renderMcpPage() {
+    mcpStatus('正在读取 MCP 配置…');
+    fetch('/api/mcp-admin', { credentials: 'include', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) { throw new Error((d && (d.message || d.error)) || ('HTTP ' + r.status)); } return d; }); })
+      .then(function (d) {
+        mcpCache = d;
+        var info = mcpEl('mcpInfo'); info.textContent = '';
+        info.appendChild(mcpRow('端点', d.endpoint, true));
+        info.appendChild(mcpRow('传输', d.transport));
+        info.appendChild(mcpRow('鉴权', d.auth));
+        info.appendChild(mcpRow('状态', d.status === 'enabled' ? '已启用（已配置 token）' : '未配置 token（端点将一律 401）'));
+        info.appendChild(mcpRow('引导页', d.guide, true));
+        if (d.rotation) {
+          var p = document.createElement('p');
+          p.className = 'sub-note';
+          p.style.marginTop = '8px';
+          p.textContent = d.rotation;
+          info.appendChild(p);
+        }
+        var tk = mcpEl('mcpTokens'); tk.textContent = '';
+        if (!d.tokens || !d.tokens.length) {
+          tk.textContent = '未读取到 MCP_TOKENS 环境变量。请在后台 Pages 项目的环境变量中配置与主站同值的 MCP_TOKENS。';
+        } else {
+          d.tokens.forEach(function (t) {
+            tk.appendChild(mcpRow('Token（' + (t.note || t.user_id) + '）', t.token, true));
+            tk.appendChild(mcpRow('身份 / 范围', t.user_id + ' · ' + (t.scopes || []).join(', ')));
+          });
+        }
+        var sn = mcpEl('mcpSnippets'); sn.textContent = '';
+        [['WorkBuddy · ~/.workbuddy/mcp.json', d.snippets.workbuddy],
+         ['千问 Code · 命令行', d.snippets.qwen],
+         ['豆包办公 · 自定义连接器四栏', d.snippets.doubao]].forEach(function (pair) {
+          var box = document.createElement('div');
+          box.style.marginBottom = '12px';
+          var h = document.createElement('div');
+          h.className = 'toolbar-title'; h.style.fontSize = '13px'; h.style.marginBottom = '6px';
+          h.textContent = pair[0];
+          var pre = document.createElement('pre');
+          pre.style.whiteSpace = 'pre-wrap'; pre.style.wordBreak = 'break-all';
+          pre.style.background = 'rgba(0,0,0,.25)'; pre.style.padding = '10px'; pre.style.borderRadius = '8px';
+          pre.textContent = pair[1];
+          var btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'btn btn-ghost'; btn.textContent = '复制本段';
+          btn.addEventListener('click', function () { mcpCopy(pair[1]); });
+          box.appendChild(h); box.appendChild(pre); box.appendChild(btn);
+          sn.appendChild(box);
+        });
+        var tools = mcpEl('mcpTools'); tools.textContent = '';
+        var table = document.createElement('table');
+        table.className = 'table';
+        var thead = document.createElement('thead');
+        var htr = document.createElement('tr');
+        ['工具名', '所需范围', '用途'].forEach(function (t) { var th = document.createElement('th'); th.textContent = t; htr.appendChild(th); });
+        thead.appendChild(htr); table.appendChild(thead);
+        var tb = document.createElement('tbody');
+        (d.tools || []).forEach(function (t) {
+          var tr = document.createElement('tr');
+          [t.name, t.scope, t.desc].forEach(function (v, i) {
+            var td = document.createElement('td');
+            if (i === 0) { var c = document.createElement('code'); c.textContent = v; td.appendChild(c); }
+            else td.textContent = v;
+            tr.appendChild(td);
+          });
+          tb.appendChild(tr);
+        });
+        table.appendChild(tb); tools.appendChild(table);
+        var rl = document.createElement('ul');
+        (d.resources || []).forEach(function (r) {
+          var li = document.createElement('li');
+          var c = document.createElement('code'); c.textContent = r.uri;
+          li.appendChild(c);
+          li.appendChild(document.createTextNode(' —— ' + r.desc));
+          rl.appendChild(li);
+        });
+        tools.appendChild(rl);
+        mcpStatus('已加载');
+      })
+      .catch(function (e) { mcpStatus('读取失败：' + e.message, true); });
+  }
+  document.addEventListener('click', function (ev) {
+    if (ev.target && ev.target.id === 'mcpRefreshBtn') renderMcpPage();
+  });
 
   // ===== 横幅 / 广告 / 商品 管理（共用主站 KV：site:banners:v1 / site:ads:v1 / site:products:v1） =====
   function pmEsc(s) {

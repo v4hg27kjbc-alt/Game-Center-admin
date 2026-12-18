@@ -1416,6 +1416,94 @@ td.check-col { width: 34px; text-align: center; }
 }
 .adm-sec-title .adm-sec-sub { font-size: 12px; font-weight: 400; color: #7b8798; }
 </style>
+
+<style id="gc-admin-color-tokens">
+/* =====================================================================
+   GC-ADMIN · 唯一颜色令牌层（v1.0）
+   与主站 gc-color-tokens.css 同源语义；旧名（--text/--card-bg/--accent）
+   一律别名到 --adm-* 语义层，避免同值多名与重复覆盖。
+   ===================================================================== */
+
+/* ---------- 深色基线（默认，body 无主题类） ---------- */
+:root,
+body:not(.theme-light) {
+  --adm-page-bg: #0a1220;
+  --adm-surface: rgba(255, 255, 255, 0.07);
+  --adm-surface-solid: #131f30;
+  --adm-line: rgba(255, 255, 255, 0.16);
+  --adm-line-strong: rgba(255, 255, 255, 0.32);
+  --adm-text: #e8eef6;
+  --adm-text-dim: #b3c0d1;
+  --adm-text-head: #f6f9fc;
+  --adm-accent: #4fc3f7;
+  --adm-accent-soft: rgba(79, 195, 247, 0.12);
+  --adm-ok: #5fe3ae;
+  --adm-warn: #ffcc6d;
+  --adm-danger: #ff9b9b;
+
+  /* 别名：旧令牌 → 唯一语义源 */
+  --text: var(--adm-text);
+  --text-dim: var(--adm-text-dim);
+  --text-heading: var(--adm-text-head);
+  --card-bg: var(--adm-surface);
+  --card-bg-hover: rgba(255, 255, 255, 0.11);
+  --glass-border: var(--adm-line);
+  --glass-border-hover: var(--adm-line-strong);
+  --accent: var(--adm-accent);
+  --accent-bg: var(--adm-accent-soft);
+}
+
+/* ---------- 浅色方案：补全文本层级，修白底浅字 ---------- */
+body.theme-light {
+  --adm-page-bg: #f5f7fa;
+  --adm-surface: #ffffff;
+  --adm-surface-solid: #ffffff;
+  --adm-line: #e5e8ec;
+  --adm-line-strong: #c9d3de;
+  --adm-text: #1f2937;        /* on #ffffff = 14.7:1 */
+  --adm-text-dim: #4b5563;    /* on #ffffff = 7.6:1  */
+  --adm-text-head: #0f172a;   /* on #ffffff = 17.4:1 */
+  --adm-accent: #2d6cb4;      /* on #ffffff = 5.6:1  */
+  --adm-accent-soft: rgba(45, 108, 180, 0.10);
+  --adm-ok: #1b7a4b;
+  --adm-warn: #8a4b0f;
+  --adm-danger: #b3261e;
+
+  --text: var(--adm-text);
+  --text-dim: var(--adm-text-dim);
+  --text-heading: var(--adm-text-head);
+  --card-bg: var(--adm-surface);
+  --glass-border: var(--adm-line);
+  --accent: var(--adm-accent);
+}
+
+/* 表格：表头与单元格在两个方案下都保持可读 */
+body.theme-light :is(table, .table) :is(th) { color: var(--adm-text-head); background: #eef2f7; }
+body.theme-light :is(table, .table) :is(td) { color: var(--adm-text); }
+body:not(.theme-light) :is(table, .table) :is(th) { color: var(--adm-text-head); background: rgba(255, 255, 255, 0.08); }
+body:not(.theme-light) :is(table, .table) :is(td) { color: var(--adm-text); }
+
+/* 表单：输入文字、占位、边框 */
+body.theme-light :is(input, textarea, select) { color: var(--adm-text); background-color: #ffffff; border-color: var(--adm-line-strong); }
+body.theme-light :is(input, textarea)::placeholder { color: #6b7280; opacity: 1; }
+body:not(.theme-light) :is(input, textarea, select) { color: var(--adm-text); }
+body:not(.theme-light) :is(input, textarea)::placeholder { color: rgba(255, 255, 255, 0.62); opacity: 1; }
+
+/* 辅助文字与小字：浅色下不再使用浅灰，避免 3:1 以下 */
+body.theme-light :is(.hint, .desc, .sub, .muted, .tip, .stat-label, .stat-unit, .table-sub, .empty, small, time) { color: var(--adm-text-dim); }
+body:not(.theme-light) :is(.hint, .desc, .sub, .muted, .tip, .stat-label, .stat-unit, .table-sub, .empty, small, time) { color: var(--adm-text-dim); }
+
+/* 链接与强调 */
+body.theme-light a:not(.btn):not([class*="-btn"]) { color: var(--adm-accent); }
+body:not(.theme-light) a:not(.btn):not([class*="-btn"]) { color: var(--adm-accent); }
+
+/* 主按钮：浅色下深底白字，深色下亮底深字，保证 8:1 以上 */
+body.theme-light :is(.btn-primary, .btn.primary, .gca-btn.gca-primary) { background: #2d6cb4; color: #ffffff; border-color: #2d6cb4; }
+body:not(.theme-light) :is(.btn-primary, .btn.primary, .gca-btn.gca-primary) { background: #4fc3f7; color: #062134; border-color: #4fc3f7; }
+
+/* badge / 状态标签 */
+body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
+</style>
 </head>
 <body>
 

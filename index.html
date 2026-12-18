@@ -2302,7 +2302,9 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
           <div id="mcpDoubao"></div>
           <div class="toolbar-actions" style="margin-top:10px">
             <button class="btn btn-primary" id="mcpDoubaoCopyAll" type="button">一键复制四栏</button>
+            <button class="btn" id="mcpPingBtn" type="button">联通自检</button>
           </div>
+          <div id="mcpPing" style="margin-top:10px"></div>
         </div>
         <div class="table-card" style="margin-bottom:16px">
           <div class="toolbar-title" style="margin-bottom:8px">Token（管理员可见，复制后填入客户端）</div>
@@ -5101,6 +5103,30 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
     }
     fields.forEach(function (p) { host.appendChild(mcpRow(p[0], p[1], true)); });
   }
+  function renderMcpPing() {
+    var host = mcpEl('mcpPing');
+    if (!host) return;
+    host.textContent = '正在自检联通（用后台 token 向 /mcp 握手）…';
+    fetch('/api/mcp-ping', { credentials: 'include', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) { throw new Error((d && (d.message || d.error)) || ('HTTP ' + r.status)); } return d; }); })
+      .then(function (d) {
+        host.textContent = '';
+        var line = document.createElement('div');
+        line.style.fontSize = '13px';
+        line.style.fontWeight = '600';
+        line.style.color = d.ok ? '#0f766e' : '#dc2626';
+        line.textContent = d.ok
+          ? ('✓ 联通正常：' + ((d.serverInfo && d.serverInfo.name) || 'MCP') + ' v' + ((d.serverInfo && d.serverInfo.version) || '-') + '，耗时 ' + d.ms + ' ms')
+          : ('✗ 联通失败：' + (d.message || '未知原因') + (d.ms ? '（' + d.ms + ' ms）' : ''));
+        host.appendChild(line);
+        var detail = document.createElement('div');
+        detail.className = 'sub-note';
+        detail.style.marginTop = '4px';
+        detail.textContent = '端点 ' + (d.endpoint || '-') + ' · HTTP ' + (d.httpStatus || '-') + ' · 协议 ' + (d.protocol || '-') + ' · token 标签 ' + (d.tokenLabel || '未标注') + (d.user ? (' · 账号 ' + d.user) : '');
+        host.appendChild(detail);
+      })
+      .catch(function (e) { host.textContent = '自检失败：' + e.message; });
+  }
   function mcpTable(headers, rows) {
     var table = document.createElement('table');
     table.className = 'table';
@@ -5258,6 +5284,7 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
         });
         tools.appendChild(rl);
         renderMcpDoubao(d);
+        renderMcpPing();
         renderMcpMonitor();
         mcpStatus('已加载');
       })
@@ -5267,6 +5294,7 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
     if (!ev.target) return;
     if (ev.target.id === 'mcpRefreshBtn') renderMcpPage();
     if (ev.target.id === 'mcpDoubaoCopyAll') mcpCopy(doubaoText(mcpCache || {}));
+    if (ev.target.id === 'mcpPingBtn') renderMcpPing();
   });
 
   // ===== 横幅 / 广告 / 商品 管理（共用主站 KV：site:banners:v1 / site:ads:v1 / site:products:v1） =====

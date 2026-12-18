@@ -2296,6 +2296,14 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
           </div>
           <div id="mcpInfo"></div>
         </div>
+        <div class="table-card" id="mcpDoubaoCard" style="margin-bottom:16px">
+          <div class="toolbar-title" style="margin-bottom:8px">豆包办公 · 自定义连接器（已实测联通，四栏照抄）</div>
+          <p class="sub-note">在豆包办公的「自定义连接器」里按下面四栏逐项填写即可联上本馆 MCP；每行右侧可单独复制，也可用底部一键复制四栏。实测可用的就是这一组：名称 <code>museum</code>、类型 Streamable HTTP、地址 <code>/mcp</code>、请求头 Bearer token。</p>
+          <div id="mcpDoubao"></div>
+          <div class="toolbar-actions" style="margin-top:10px">
+            <button class="btn btn-primary" id="mcpDoubaoCopyAll" type="button">一键复制四栏</button>
+          </div>
+        </div>
         <div class="table-card" style="margin-bottom:16px">
           <div class="toolbar-title" style="margin-bottom:8px">Token（管理员可见，复制后填入客户端）</div>
           <div id="mcpTokens"></div>
@@ -2303,6 +2311,11 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
         <div class="table-card" style="margin-bottom:16px">
           <div class="toolbar-title" style="margin-bottom:8px">三端配置片段</div>
           <div id="mcpSnippets"></div>
+        </div>
+        <div class="table-card" id="mcpMonitorCard" style="margin-bottom:16px">
+          <div class="toolbar-title" style="margin-bottom:8px">接入监控 · 复制与联通（谁在用、用什么配置、联通是否成功）</div>
+          <p class="sub-note">复制数来自引导页与横幅的复制按钮；联通记录来自主站 <code>/mcp</code> 的握手与调用，只记 token 指纹与账号标签，不存 token 明文。时间为 UTC。</p>
+          <div id="mcpMonitor"></div>
         </div>
         <div class="table-card">
           <div class="toolbar-title" style="margin-bottom:8px">已授权工具与资源（15 个只读工具）</div>
@@ -5061,6 +5074,114 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
     }
     return wrap;
   }
+  function doubaoFields(d) {
+    var token = (d && d.tokens && d.tokens[0] && d.tokens[0].token) || '';
+    var endpoint = (d && d.endpoint) || 'https://henry126923.pages.dev/mcp';
+    return [
+      ['名称', 'museum'],
+      ['连接器类型', 'Streamable HTTP / HTTP'],
+      ['服务地址', endpoint],
+      ['请求头', 'Authorization: Bearer ' + token]
+    ];
+  }
+  function doubaoText(d) {
+    return doubaoFields(d).map(function (p) { return p[0] + '：' + p[1]; }).join('\n');
+  }
+  function renderMcpDoubao(d) {
+    var host = mcpEl('mcpDoubao');
+    if (!host) return;
+    host.textContent = '';
+    var fields = doubaoFields(d);
+    if (!fields[3][1].replace('Authorization: Bearer ', '')) {
+      var warn = document.createElement('p');
+      warn.className = 'sub-note';
+      warn.style.color = 'var(--danger, #e5484d)';
+      warn.textContent = '未读到 token，请求头一栏无法给出完整值，请先在后台环境变量配置 MCP_TOKENS。';
+      host.appendChild(warn);
+    }
+    fields.forEach(function (p) { host.appendChild(mcpRow(p[0], p[1], true)); });
+  }
+  function mcpTable(headers, rows) {
+    var table = document.createElement('table');
+    table.className = 'table';
+    var thead = document.createElement('thead');
+    var htr = document.createElement('tr');
+    headers.forEach(function (t) { var th = document.createElement('th'); th.textContent = t; htr.appendChild(th); });
+    thead.appendChild(htr); table.appendChild(thead);
+    var tb = document.createElement('tbody');
+    rows.forEach(function (cells) {
+      var tr = document.createElement('tr');
+      cells.forEach(function (v) { var td = document.createElement('td'); td.textContent = v == null ? '' : String(v); tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    return table;
+  }
+  function mcpNote(text) {
+    var p = document.createElement('p');
+    p.className = 'sub-note';
+    p.textContent = text;
+    return p;
+  }
+  function renderMcpMonitor() {
+    var host = mcpEl('mcpMonitor');
+    if (!host) return;
+    host.textContent = '正在读取接入监控…';
+    fetch('/api/mcp-stats', { credentials: 'include', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) { throw new Error((d && (d.message || d.error)) || ('HTTP ' + r.status)); } return d; }); })
+      .then(function (d) {
+        host.textContent = '';
+        if (!d.available) { host.appendChild(mcpNote(d.message || '统计未启用')); return; }
+        var c = d.copy || {}, k = d.conn || {};
+        var grid = document.createElement('div');
+        grid.style.display = 'grid';
+        grid.style.gridTemplateColumns = 'repeat(auto-fit,minmax(140px,1fr))';
+        grid.style.gap = '8px';
+        grid.style.marginBottom = '12px';
+        [['引导页浏览', c.views || 0], ['配置复制', c.copies || 0], ['联通成功', k.connects || 0], ['联通失败', k.fails || 0], ['工具调用', k.calls || 0], ['今日接入', k.today || 0]].forEach(function (it) {
+          var box = document.createElement('div');
+          box.style.padding = '10px';
+          box.style.borderRadius = '8px';
+          box.style.background = 'rgba(0,0,0,.22)';
+          var t = document.createElement('div'); t.className = 'sub-note'; t.textContent = it[0];
+          var v = document.createElement('div'); v.style.fontSize = '20px'; v.style.fontWeight = '600'; v.textContent = String(it[1]);
+          box.appendChild(t); box.appendChild(v); grid.appendChild(box);
+        });
+        host.appendChild(grid);
+
+        var h1 = document.createElement('div');
+        h1.className = 'toolbar-title'; h1.style.fontSize = '13px'; h1.style.margin = '4px 0 6px';
+        h1.textContent = '复制来源分布';
+        host.appendChild(h1);
+        if (!(c.byWhere || []).length) host.appendChild(mcpNote('暂无复制记录。'));
+        else host.appendChild(mcpTable(['来源', '复制次数'], (c.byWhere || []).map(function (r) { return [r.where, r.count]; })));
+
+        var h2 = document.createElement('div');
+        h2.className = 'toolbar-title'; h2.style.fontSize = '13px'; h2.style.margin = '14px 0 6px';
+        h2.textContent = '联通明细 · 谁在用、用什么配置';
+        host.appendChild(h2);
+        if (!(k.accounts || []).length) host.appendChild(mcpNote('暂无联通记录。客户端首次握手后这里会出现记录。'));
+        else host.appendChild(mcpTable(
+          ['客户端', '账号 / 配置标签', '来源地区', 'token 指纹', '首次联通', '最近活动', '联通', '调用', '失败'],
+          (k.accounts || []).map(function (r) {
+            return [r.client_name || '未知', (r.token_label || r.user_id || '') + ' / ' + (r.session_key || ''), r.country || '-', r.token_fp || '-', r.first_at || '-', r.last_at || '-', r.connects, r.calls, r.fails];
+          })
+        ));
+
+        var h3 = document.createElement('div');
+        h3.className = 'toolbar-title'; h3.style.fontSize = '13px'; h3.style.margin = '14px 0 6px';
+        h3.textContent = '最近接入事件';
+        host.appendChild(h3);
+        if (!(k.recent || []).length) host.appendChild(mcpNote('暂无事件。'));
+        else host.appendChild(mcpTable(
+          ['时间(UTC)', '阶段', '对象', '结果', '客户端', '国家', '耗时ms', '说明'],
+          (k.recent || []).map(function (r) {
+            return [r.created_at, r.kind, r.method, r.status, (r.client_name || '') + (r.client_version ? ' ' + r.client_version : ''), r.country || '-', r.duration_ms || 0, r.error || ''];
+          })
+        ));
+      })
+      .catch(function (e) { host.textContent = '监控读取失败：' + e.message; });
+  }
   function renderMcpPage() {
     mcpStatus('正在读取 MCP 配置…');
     fetch('/api/mcp-admin', { credentials: 'include', headers: { 'Accept': 'application/json' } })
@@ -5136,12 +5257,16 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
           rl.appendChild(li);
         });
         tools.appendChild(rl);
+        renderMcpDoubao(d);
+        renderMcpMonitor();
         mcpStatus('已加载');
       })
       .catch(function (e) { mcpStatus('读取失败：' + e.message, true); });
   }
   document.addEventListener('click', function (ev) {
-    if (ev.target && ev.target.id === 'mcpRefreshBtn') renderMcpPage();
+    if (!ev.target) return;
+    if (ev.target.id === 'mcpRefreshBtn') renderMcpPage();
+    if (ev.target.id === 'mcpDoubaoCopyAll') mcpCopy(doubaoText(mcpCache || {}));
   });
 
   // ===== 横幅 / 广告 / 商品 管理（共用主站 KV：site:banners:v1 / site:ads:v1 / site:products:v1） =====

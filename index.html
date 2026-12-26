@@ -5605,6 +5605,87 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
     return out;
   }
 
+  // ---- 扫脸登录：通过线 / 比对阈值（写 site:face:v1） ----
+  var FS_FACE = { cfg: null };
+
+  function fsFaceMsg(t, isErr) {
+    var e = document.getElementById('fsFaceMsg');
+    if (!e) return;
+    e.textContent = t || '';
+    e.style.color = isErr ? '#e05353' : '';
+  }
+
+  function fsMountFacePanel() {
+    if (document.getElementById('fsFacePanel')) return;
+    var pool = fsEl('fsHeroPool');
+    var sec = pool ? pool.closest('section, .card, .pm-card, .panel') : null;
+    if (!sec || !sec.parentNode) return;
+    var div = document.createElement('div');
+    div.id = 'fsFacePanel';
+    div.className = sec.className;
+    div.style.marginTop = '16px';
+    div.innerHTML =
+      '<div class="pm-editor-title">扫脸登录 · 通过线与比对阈值（全站通用，保存后立即生效）</div>' +
+      '<p style="opacity:.65;margin:4px 0 12px">用户拍一张照片即自动比对，不需要人工复核；重合度高于「通过线」就直接登录通过。</p>' +
+      '<div class="pm-field" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+        '<label style="min-width:150px">通过线（%）</label>' +
+        '<input type="number" id="fsFacePass" min="30" max="99" step="1" style="width:110px" value="60">' +
+        '<span style="opacity:.6">低于此重合度不放行，默认 60%</span>' +
+      '</div>' +
+      '<div class="pm-field" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">' +
+        '<label style="min-width:150px">128 维基础阈值</label>' +
+        '<input type="number" id="fsFaceT128" min="0.30" max="0.95" step="0.01" style="width:110px" value="0.62">' +
+        '<label style="min-width:150px;margin-left:12px">1024 维基础阈值</label>' +
+        '<input type="number" id="fsFaceT1024" min="0.30" max="0.95" step="0.01" style="width:110px" value="0.55">' +
+      '</div>' +
+      '<div class="pm-field" style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+        '<button type="button" class="pm-btn" id="fsFaceSaveBtn">保存扫脸设置</button>' +
+        '<button type="button" class="pm-btn" id="fsFaceReloadBtn">重新读取</button>' +
+        '<span id="fsFaceMsg" style="font-size:12px"></span>' +
+      '</div>';
+    sec.parentNode.insertBefore(div, sec.nextSibling);
+
+    document.getElementById('fsFaceSaveBtn').addEventListener('click', fsFaceSave);
+    document.getElementById('fsFaceReloadBtn').addEventListener('click', fsFaceLoad);
+    fsFaceLoad();
+  }
+
+  function fsFaceLoad() {
+    fsFaceMsg('读取中…');
+    fsApi('/api/face-config').then(function (d) {
+      var c = (d && d.config) || {};
+      FS_FACE.cfg = c;
+      var pass = Number(c.passPercent);
+      if (isFinite(pass) && pass > 0) document.getElementById('fsFacePass').value = pass;
+      var d1 = (c.dims && c.dims[128]) || (c.dims && c.dims['128']) || {};
+      var d2 = (c.dims && c.dims[1024]) || (c.dims && c.dims['1024']) || {};
+      if (isFinite(Number(d1.threshold))) document.getElementById('fsFaceT128').value = Number(d1.threshold).toFixed(2);
+      if (isFinite(Number(d2.threshold))) document.getElementById('fsFaceT1024').value = Number(d2.threshold).toFixed(2);
+      fsFaceMsg('已读取当前设置 · 通过线 ' + (pass || 60) + '%');
+    }).catch(function (e) {
+      fsFaceMsg('读取失败：' + (e && e.message ? e.message : e) + '（请确认已登录后台）', true);
+    });
+  }
+
+  function fsFaceSave() {
+    var pass = Number(document.getElementById('fsFacePass').value);
+    var t1 = Number(document.getElementById('fsFaceT128').value);
+    var t2 = Number(document.getElementById('fsFaceT1024').value);
+    if (!isFinite(pass) || pass < 30 || pass > 99) { fsFaceMsg('通过线请填 30–99 之间的百分比', true); return; }
+    if (!isFinite(t1) || t1 < 0.3 || t1 > 0.95) { fsFaceMsg('128 维阈值请填 0.30–0.95', true); return; }
+    if (!isFinite(t2) || t2 < 0.3 || t2 > 0.95) { fsFaceMsg('1024 维阈值请填 0.30–0.95', true); return; }
+    fsFaceMsg('保存中…');
+    fsApi('/api/face-config', {
+      method: 'POST',
+      body: { passPercent: pass, dims: { 128: { threshold: t1 }, 1024: { threshold: t2 } } }
+    }).then(function (d) {
+      FS_FACE.cfg = (d && d.config) || FS_FACE.cfg;
+      fsFaceMsg('已保存 · 扫脸通过线 ' + pass + '%，即时生效');
+    }).catch(function (e) {
+      fsFaceMsg('保存失败：' + (e && e.message ? e.message : e), true);
+    });
+  }
+
   // ---- 首屏机型池 ----
   function fsRenderPool(selected) {
     var wrap = fsEl('fsHeroPool');
@@ -5616,17 +5697,37 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
       fsUpdatePoolCount();
       return;
     }
+    var covers = ((FS.cfg || {}).hero || {}).covers || {};
     var h = '';
     for (var i = 0; i < pool.length; i++) {
       var a = pool[i];
-      var on = sel.indexOf(Number(a.id)) >= 0;
-      h += '<label class="pm-field pm-inline" style="display:inline-flex;align-items:center;gap:6px;margin:4px 14px 4px 0">';
+      var aid = Number(a.id);
+      var on = sel.indexOf(aid) >= 0;
+      var cover = covers[aid] || covers[String(aid)] || '';
+      h += '<div class="pm-field" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0">';
+      h += '<label style="display:inline-flex;align-items:center;gap:6px;min-width:250px">';
       h += '<input type="checkbox" class="fs-pool-cb" value="' + fsEsc(a.id) + '"' + (on ? ' checked' : '') + '>';
-      h += '<span>' + fsEsc(a.nameZh || a.code) + ' <span style="opacity:.55">(' + fsEsc(a.code) + ')</span></span>';
-      h += '</label>';
+      h += '<span>' + fsEsc(a.nameZh || a.code) + ' <span style="opacity:.55">(' + fsEsc(a.code) + ')</span></span></label>';
+      h += '<input type="url" class="fs-cover" data-id="' + fsEsc(a.id) + '" value="' + fsEsc(cover) + '" ';
+      h += 'placeholder="自定封面图 URL（留空用机型原图）" style="flex:1;min-width:240px">';
+      h += '</div>';
     }
     wrap.innerHTML = h;
     fsUpdatePoolCount();
+  }
+
+  /* 收集每个机型的自定义封面图 { 机型id: url } */
+  function fsCollectCovers() {
+    var out = {};
+    var wrap = fsEl('fsHeroPool');
+    if (!wrap) return out;
+    var ins = wrap.querySelectorAll('.fs-cover');
+    for (var i = 0; i < ins.length; i++) {
+      var id = ins[i].getAttribute('data-id');
+      var v = String(ins[i].value || '').trim();
+      if (id && v && /^https?:\/\//i.test(v)) out[id] = v;
+    }
+    return out;
   }
   function fsSelectedIds() {
     var wrap = fsEl('fsHeroPool');
@@ -5661,6 +5762,7 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
         });
       }
       fsRenderPool((FS.cfg.hero || {}).ids || []);
+      fsMountFacePanel();
       fsMsg('已加载 · ' + (d.stored ? '有已保存配置' : '当前为默认配置') + (d.kvAvailable === false ? ' · 服务端未绑定 NEWS_KV' : ''));
       return null;
     }).catch(function (e) {
@@ -5717,7 +5819,8 @@ body.theme-light .badge { color: var(--adm-text-head); background: #eef2f7; }
       shuffle: fsChk('fsHeroShuffle'),
       shuffleLabel: fsVal('fsHeroLabel'),
       maxPool: 10,
-      ids: ids.length ? ids : ((cfg.hero || {}).ids || [])
+      ids: ids.length ? ids : ((cfg.hero || {}).ids || []),
+      covers: fsCollectCovers()
     };
     cfg.banner = {
       on: fsChk('fsBannerOn'),
